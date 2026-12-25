@@ -95,7 +95,10 @@ Tap a lower bell or note to select and push it. Tap again to build speed.
 Push adds momentum to the selected bell. Swipe for a directional push.
 Push all adds one push to each. Let them coast or use Stop all to brake.
 Hammer I (dark) and II (bright) strike the selected bell on its upright pass.
-Tap a fixed upper bell for a single strike. Both hammers share the bell's
+Tap Coronation for a ceremonial peal on the seven upper arch bells.
+Tap again to cancel or tap a fixed upper bell for a single strike.
+The audio uses four individual strikes from the supplied video, retuned and
+layered with quieter synthesized resonances. Both hammers share the bell's
 pitch. Partial frequencies for seven bells are estimated from the video.
 The carillon, headstocks and iron gallery reference the supplied video.
 Names, nominal sizes and notes follow the local association inventory.
@@ -107,3 +110,8 @@ https://www.openstreetmap.org/copyright
 The lauragais.js data is available under ODbL 1.0.
 https://opendatacommons.org/licenses/odbl/1-0/
 Ground elevations, fields, trees, house styles and heights are illustrative.
+
+Auto starts a single performance. Tap again to stop. Mieders uses a
+48-second sustained swing. Ertingen follows the two clock hammer runs and noon
+swing. Lagarde follows the staggered entries, full peal and upper strikes.
+Both start near the first strike. Timing and overlapping strikes are estimates.

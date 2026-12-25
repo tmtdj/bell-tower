@@ -208,7 +208,38 @@ const B=m*L*1.35*unit,C=m*L*pivot,G=gravity*(moment-(ertingen?0:220*.41*unit+40*
 const limit=.34
 let pulling=false,effort=0,opposing=false,notice='',hold=0
 const energy=()=>speed**2+2*G/A*(1-Math.cos(angle))
+// Seconds in the Ertingen reference. Start at its first clock strike.
+const clockTimes=[9.08,12.32,15.33,18.67,21.8,24.93,27.99,31.05,34.25,37.38,40.53,43.69,46.86,50.06,53.3,56.53,
+ 60.31,63.86,67.21,70.49,73.85,77.18,80.49,83.81,87.22,90.4,93.52,96.8]
+let programTime=null,clockIndex=0
+function automatic(on){
+ programTime=on?(ertingen?8.92:0):null
+ clockIndex=0
+ $('auto').textContent=on?'Stop auto':'Auto'
+ $('auto').setAttribute('aria-pressed',String(on))
+ timers.fill(0);waiting.fill(false);contact.fill(false)
+}
+$('auto').onclick=()=>{
+ if(programTime!==null){$('stop').click();return}
+ unlock();releasePull();automatic(true)
+ brake=ertingen
+}
+function runProgram(dt){
+ programTime+=dt
+ if(ertingen&&clockIndex<clockTimes.length&&programTime>=clockTimes[clockIndex]-.16){
+  timers[clockIndex<16?0:1]=.38
+  clockIndex++
+ }
+ const start=ertingen?106.8:0,end=ertingen?202:48
+ if(programTime<start)return
+ if(programTime>=end){automatic(false);brake=true;return}
+ // Restore lost energy on the downswing only.
+ brake=false
+ const amplitude=(ertingen?1.32:1.04)*Math.min(1,.52+(programTime-start)*.14)
+ if(speed>=0&&angle<.22&&energy()<2*G/A*(1-Math.cos(amplitude)))speed+=dt*5
+}
 function beginPull(){
+ if(programTime!==null)automatic(false)
  unlock()
  brake=false
  pulling=true
@@ -219,14 +250,16 @@ function releasePull(){
  pulling=false;effort=0;opposing=false
 }
 $('ring').onclick=()=>{
+ if(programTime!==null)automatic(false)
  unlock();releasePull();brake=false
  speed=(speed<0?-1:1)*Math.sqrt(Math.max(0,2*G/A*(Math.cos(angle)-Math.cos(ertingen?1.32:1.02))))
  notice='Manual override';hold=1.3
 }
-$('stop').onclick=()=>{releasePull();brake=true}
+$('stop').onclick=()=>{automatic(false);releasePull();brake=true}
 const buttons=[$('one'),$('two')]
 buttons.forEach((b,i)=>b.onclick=()=>{unlock();if(!timers[i])timers[i]=.38})
 function step(dt){
+ if(programTime!==null)runProgram(dt)
  const d=angle-clap,H=C*Math.cos(d),det=A*B-H*H
  // The rope always applies torque in one direction. Power = torque * speed,
  // so pulling on the return takes energy out even at the swing limit.
@@ -286,7 +319,8 @@ if(ertingen)barnViews()
 let view,yaw,pitch,zoom,cameraCut=0
 function selectView(){
  view=views[$('view').value]
- $('credit').hidden=ertingen||view===views.inside||view===views.floor
+ $('credits').hidden=ertingen||(view!==views.outside&&view!==views.spire)
+ $('credits').open=false
  const portrait=!ertingen&&view===views.belfry&&innerWidth<innerHeight
  yaw=portrait?-.09:view.yaw;pitch=portrait?-.12:view.pitch;zoom=1;cameraCut++
 }

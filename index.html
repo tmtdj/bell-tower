@@ -27,6 +27,13 @@
 .lagarde #one{background:#f2d29b;color:#281709}
 .lagarde #ring{background:#ffffff19;color:inherit}
 @media(max-width:480px){.lagarde nav button{padding:0 2vw;height:44px;font-size:clamp(10px,3vw,12px)}#turns button{padding:8px 3vw}.lagarde h1{font-size:min(7vw,27px)}.lagarde #hint{font-size:11px}}
+#programs{display:flex;gap:6px;margin-top:8px}#programs button{background:#231a15e6;border:1px solid #fff5;min-height:44px}
+#programs button[aria-pressed=true]{background:#f2d29b;color:#281709}
+@media(max-height:500px){#programs button{min-height:36px;padding:8px}}
+#credits{position:fixed;left:8px;bottom:max(8px,env(safe-area-inset-bottom));background:#1b120cba;border-radius:20px}
+#credits summary{cursor:pointer;list-style:none;padding:6px 9px;font-size:17px}
+#credits summary::-webkit-details-marker{display:none}
+#credit{position:absolute;bottom:40px;left:0;white-space:nowrap;background:#211710f5;color:white;padding:10px;border-radius:10px;font-size:12px}
 </style>
 <canvas></canvas><main><h1>Mieders Bells</h1>
 <select id="site" aria-label="Bell location"><option value="mieders">Mieders</option><option value="ertingen">Ertingen</option><option value="lagarde">Lagarde</option></select>
@@ -35,12 +42,18 @@
 <option value="wheel">Wheel side</option><option value="under">Under the bell</option>
 <option value="floor">Tower floor</option><option value="spire">Spire</option><option value="outside">Mieders church</option><option value="inside">Church interior</option>
 </select>
-<button hidden id="enable">Enable sound</button><button id="bolt" title="Single lightning flash" aria-label="Single lightning flash"><svg width="16" height="19" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10 1L2 12h5l-1 7 8-11H9z"/></svg></button><button id="home" title="Reset camera" aria-label="Reset camera">↺</button><button id="pull"><span id="label">Hold to pull</span><span id="track"><span id="fill"></span></span></button>
+<div id="programs"><button id="auto" aria-pressed="false">Auto</button></div><button hidden id="enable">Enable sound</button><button id="bolt" title="Single lightning flash" aria-label="Single lightning flash"><svg width="16" height="19" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10 1L2 12h5l-1 7 8-11H9z"/></svg></button><button id="home" title="Reset camera" aria-label="Reset camera">↺</button><button id="pull"><span id="label">Hold to pull</span><span id="track"><span id="fill"></span></span></button>
 <div id="hint">Hold the rope to pull · Drag the scene to orbit</div>
 <nav><button id="one">Hammer I</button><button id="two">Hammer II</button><button id="ring">Ring now</button><button id="stop">Brake</button></nav></main>
-<a id="credit" hidden style="position:fixed;bottom:2px;left:6px;color:white;font:10px system-ui;text-shadow:0 1px 3px black" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · Land Tirol</a>
+<details id="credits" hidden><summary aria-label="Map attribution" title="Map attribution">ⓘ</summary><a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · Land Tirol</a></details>
 <script src="three.min.js"></script><script src="assets.js"></script><script src="bell-audio.js?v=11"></script><script src="light.js"></script><script src="surfaces.js?v=9"></script><script src="hammers.js?v=3"></script><script src="render.js?v=9"></script><script src="alpine.js"></script><script src="terrain.js?v=9"></script><script src="village.js?v=9"></script><script src="church.js?v=9"></script><script src="sanctuary.js?v=9"></script><script src="nave.js?v=9"></script><script src="ertingen.js?v=9"></script><script src="lauragais.js?v=11"></script><script src="common.js?v=11"></script><script>
 const entry=document.createElement('script')
-entry.src=lagarde?'lagarde.js?v=12':'tower.js?v=11'
-document.body.appendChild(entry)
+entry.src=lagarde?'lagarde.js?v=13':'tower.js?v=13'
+if(lagarde){
+ const strikes=document.createElement('script')
+ strikes.src='lagarde-strikes.js?v=1'
+ strikes.onload=()=>document.body.appendChild(entry)
+ strikes.onerror=()=>{window.lagardeStrikes=[];document.body.appendChild(entry)}
+ document.body.appendChild(strikes)
+}else document.body.appendChild(entry)
 </script></html>

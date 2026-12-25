@@ -158,7 +158,7 @@ for(const s of [-1,1])for(let j=0;j<6;j++){
  for(let y of [-7.34,-5.95,-4.65])block(trim,4.89*s,y,z,.114,.065,1.04)
  block(trim,4.89*s,-5.95,z,.096,2.77,.048)
 }
-$('credit').hidden=false
+$('credits').hidden=false
 $('credit').textContent='© OpenStreetMap contributors'
 renderer.toneMappingExposure=.78
 const road=mat(0xb9a892),shutter=mat(0x394342)
@@ -320,23 +320,62 @@ const spectra={
  8:[391.4,775.6,933.6,1182,1557,1992.6,2329,3213.4]
 }
 function carillonAudio(ctx){
+ const samples=(typeof lagardeStrikes!=="undefined"?lagardeStrikes:[]).map(encoded=>{
+  const raw=atob(encoded),buf=ctx.createBuffer(1,raw.length/2,22050)
+  const data=buf.getChannelData(0)
+  for(let i=0;i<data.length;i++){
+   const word=raw.charCodeAt(2*i)+256*raw.charCodeAt(2*i+1)
+   data[i]=(word>=32768?word-65536:word)/32768
+  }
+  return buf
+ })
  const master=ctx.createDynamicsCompressor()
- master.threshold.value=-14;master.ratio.value=5;master.connect(ctx.destination)
+ // Broad stone-wall reflections, shared across every strike.
+ const space=ctx.createConvolver(),wet=ctx.createGain()
+ const impulse=ctx.createBuffer(2,Math.floor(ctx.sampleRate*1.65),ctx.sampleRate)
+ for(let channel=0;channel<2;channel++){
+  const data=impulse.getChannelData(channel)
+  let noise=0
+  for(let n=0;n<data.length;n++){
+   const time=n/ctx.sampleRate
+   noise=.73*noise+.27*(Math.random()*2-1)
+   if(time>.028)data[n]=noise*Math.exp(-4.3*time)
+  }
+  for(const [ms,level] of [[37,2],[65,-1.3],[116,.9]])data[Math.floor((ms+channel*9)*ctx.sampleRate/1000)]=level
+ }
+ space.normalize=false;space.buffer=impulse;wet.gain.value=.028
+ space.connect(wet).connect(master)
+ master.threshold.value=-14;master.ratio.value=5
+ const output=ctx.createGain();output.gain.value=.78
+ master.connect(output).connect(ctx.destination)
  return {hit(b,power,hammer=-1){
-  const voice=ctx.createStereoPanner();voice.pan.value=b.x*.13;voice.connect(master)
-  const t=ctx.currentTime,life=Math.sqrt(390/b.hz)
-  for(const [k,[ratio,amp,time]] of [[.5,.51,8],[1,.86,6],[1.189,.71,5],[1.5,.28,4],[1.986,1,3.8],[2.67,.38,2.4],[3.02,.36,1.6],[4.06,.22,.95],[5.41,.13,.42],[6.68,.083,.23]].entries()){
+  const voice=ctx.createStereoPanner();voice.pan.value=b.x*.13;voice.connect(master);voice.connect(space)
+  const t=ctx.currentTime,life=Math.sqrt(550/b.hz)
+  // The actual impact and early decay carry most of the sound. Quiet
+  // longer modes keep each bell's own tuning as the recorded strike fades.
+  if(samples.length){
+   const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),level=ctx.createGain()
+   const sample=[2,0,1,1,3,3][b.i]??1
+   source.buffer=samples[sample]
+   source.playbackRate.value=(spectra[b.i]?.[1]??b.hz)/[438.2,519.2,389.8,583.2][sample]
+   filter.type='lowpass'
+   filter.frequency.value=hammer===0?b.hz*3.1:hammer===1?9500:6100
+   filter.Q.value=-3
+   level.gain.value=(hammer===0?.37:.32)*power*(.96+.08*Math.random())
+   source.connect(filter).connect(level).connect(voice)
+   source.start(t)
+  }
+  for(const [k,[ratio,amp,time]] of [[.5,1.1,10],[1,1.15,8],[1.189,.71,5],[1.5,.28,4],[1.986,1,3.8],[2.67,.38,2.4],[3.02,.36,1.6],[4.06,.22,.95],[5.41,.13,.42],[6.68,.083,.23]].entries()){
    const hz=spectra[b.i]?.[k]??b.hz*ratio
    const color=hammer===0?Math.max(.18,1.42-.21*k):hammer===1?.59+.18*k:1
    const accent=[1,3,4].includes(b.i)&&k===6?2.45:k===2?1.26:1
-   for(const sign of [-1,1]){
+
     const osc=ctx.createOscillator(),gain=ctx.createGain(),end=t+time*life
-    osc.frequency.value=hz*(sign===1?1:.9987)
+    osc.frequency.value=hz
     gain.gain.setValueAtTime(0,t)
-    gain.gain.linearRampToValueAtTime(.039*amp*power*color*accent*(1+sign*.42),t+(hammer===0?.006:.002))
+    gain.gain.linearRampToValueAtTime((samples.length?.014:.06)*amp*power*color*accent,t+(hammer===0?.006:.002))
     gain.gain.exponentialRampToValueAtTime(.00001,end)
     osc.connect(gain).connect(voice);osc.start(t);osc.stop(end+.01)
-   }
   }
  }}
 }
@@ -376,7 +415,84 @@ button(nav,'one','Push',()=>{unlock();push(bells[chosen])})
 button(nav,'two','Hammer I',()=>{unlock();hammer(bells[chosen],0)}).title='Softer, darker strike'
 button(nav,'hard','Hammer II',()=>{unlock();hammer(bells[chosen],1)}).title='Harder, brighter strike'
 button(nav,'ring','Push all',()=>{unlock();for(const i of rotating)push(bells[i])})
-button(nav,'stop','Stop all',()=>rotating.forEach(i=>brake(bells[i])))
+// Seven fixed bells across the upper arch, from the highest to the tenor.
+const pealBells=[11,10,9,8,7,6,3]
+let peal=[],elapsed=0
+const coronation=button($('programs'),'coronation','Coronation',()=>{
+ unlock()
+ if(peal.length){endPeal();return}
+ if(autoTime!==null)stopAuto()
+ // Original change ringing. Alternate pairs trade places between rounds.
+ const row=pealBells.slice()
+ elapsed=0
+ let at=0
+ for(let round=0;round<6;round++){
+  for(const i of row){
+   peal.push({i,at})
+   at+=round===0?.36:round===5?.31:.235
+  }
+  at+=.22
+  for(let j=round%2;j+1<row.length;j+=2){
+   const temp=row[j];row[j]=row[j+1];row[j+1]=temp
+  }
+ }
+ pealBells.forEach((i,j)=>peal.push({i,at:at+j*.16}))
+ coronation.textContent='Stop coronation'
+ coronation.setAttribute('aria-pressed','true')
+ dirty=true
+})
+
+function endPeal(){
+ peal=[]
+ coronation.textContent='Coronation'
+ coronation.setAttribute('aria-pressed','false')
+}
+endPeal()
+// Reference times in seconds. Stagger the five entries, sustain the
+// rotating plenum, then let the upper bells answer the dying swings.
+const runs=[[1,63.2,351],[2,80,321],[4,83,353],[5,100,325],[0,108,334]]
+const closing=[
+ [0,[55.5]],
+ [8,[356.58,357.84,359.8,361.04,362.7,364.36,365.56,367.16,368.42,370.34,371.86,373.14,375.38,377.1,379.26]],
+ [3,[381.84,383.58,384.64,385.88,387.72,389.18,390.68,392.4,393.28,394.44,395.58,397.32,399.14,401.76,403.82,405.56,407.32,409.24,410.98,411.94,415.22,416.76,418.22]]
+].flatMap(([i,times])=>times.map(at=>({i,at})))
+let autoTime=null,nextHit=0
+function stopAuto(){
+ autoTime=null
+ $('auto').textContent='Auto'
+ $('auto').setAttribute('aria-pressed','false')
+ rotating.forEach(i=>brake(bells[i]))
+}
+$('auto').onclick=()=>{
+ if(autoTime!==null){$('stop').click();return}
+ unlock();endPeal()
+ autoTime=55.4;nextHit=0
+ $('auto').textContent='Stop auto'
+ $('auto').setAttribute('aria-pressed','true')
+}
+function runProgram(dt){
+ const previous=autoTime
+ autoTime+=dt
+ for(const [i,start,end] of runs){
+  const b=bells[i]
+  if(previous<start&&autoTime>=start)push(b,i%2?-1:1)
+  if(previous<end&&autoTime>=end)brake(b)
+  if(autoTime<start||autoTime>=end)continue
+  const g=gravity(b),dir=i%2?-1:1
+  const target=Math.sqrt(g*(2+2*Math.cos(b.a)+.68))
+  if(dir*b.w<target)b.w+=dir*Math.min(target-dir*b.w,dt*4)
+ }
+ while(nextHit<closing.length&&autoTime>=closing[nextHit].at-.08)hammer(bells[closing[nextHit++].i],0)
+ if(autoTime>419)stopAuto()
+}
+button(nav,'stop','Stop all',()=>{
+ endPeal();stopAuto()
+ for(const b of bells)if(!b.turn){
+  const h=b.hammers[0]
+  h.pending=false;h.t=0;h.arm.rotation.z=.36
+ }
+ dirty=true
+})
 function advance(b,dt){
  b.hit=Math.max(0,b.hit-dt);b.cool-=dt
  b.hammers.forEach((h,k)=>{
@@ -385,7 +501,7 @@ function advance(b,dt){
   if(!h.t)return
   const prev=h.t
   h.t=Math.max(0,h.t-dt)
-  if(prev>.16&&h.t<=.16)sound?.hit(b,1,k)
+  if(prev>.16&&h.t<=.16)sound?.hit(b,1,b.turn?k:-1)
   h.arm.rotation.z=.36*(h.t>.16?(h.t-.16)/.08:1-(h.t/.16)**2)
  })
  if(!b.turn||(!b.run&&!b.brake))return
@@ -499,12 +615,18 @@ const clock=new T.Clock()
 function frame(){
  requestAnimationFrame(frame)
  let dt=Math.min(.14,clock.getDelta())
- const moving=bells.some(b=>b.run||b.brake||b.hit>0||b.hammers.some(h=>h.t||h.pending))
+ const moving=autoTime!==null||peal.length>0||bells.some(b=>b.run||b.brake||b.hit>0||b.hammers.some(h=>h.t||h.pending))
  if(performance.now()>noticeUntil)$('hint').textContent='Tap a note to push · Tap again for speed'
  if(!moving&&!dirty&&flash===0&&clock.elapsedTime>3)return
  dirty=false
  while(dt>0){
   const step=Math.min(dt,1/180)
+  if(autoTime!==null)runProgram(step)
+  if(peal.length){
+   elapsed+=step
+   while(peal.length&&elapsed>=peal[0].at)hammer(bells[peal.shift().i],0)
+   if(!peal.length)endPeal()
+  }
   bells.forEach(b=>advance(b,step));dt-=step
  }
  for(const i of rotating)bells[i].button.classList.toggle('spinning',bells[i].run)
