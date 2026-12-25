@@ -1,7 +1,7 @@
-// Floor-mounted clock hammers. Local X points inward. Z is the bearing axis.
+// Headstock-mounted clock hammers. Local X points inward. Z is the bearing axis.
 // At zero travel the crown of the striker is tangent to the soundbow.
 function makeHammer(azimuth,scale){
- const base=group(scene);base.rotation.y=azimuth
+ const base=group(swing);base.rotation.y=azimuth
  const slope=Math.atan2(.662-.61,1.592-1.515)
  const sn=Math.sin(slope),cs=Math.cos(slope),reach=.64
  const tip=.145*scale,px=-.662-cs*tip-sn*reach,py=-1.592+sn*tip-cs*reach
@@ -32,7 +32,14 @@ function makeHammer(azimuth,scale){
   for(let z of [-.125,.125])cyl(stand,iron,s*.145,-.125,z,.03,.075,6)
  }
  box(stand,iron,0,-.168,0,.38,.064,.34)
- box(stand,wood,0,(-2.61-py-.2)/2,0,.26,2.61+py-.2,.28)
+ // A rigid hanger carries the pivot with the shell through the whole arc.
+ const foot=new V(px-.12,py-.17,-.135).applyAxisAngle(new V(0,1,0),azimuth)
+ const top=new V(-.91,.055,Math.sign(azimuth)*.172)
+ const link=foot.clone().sub(top)
+ const hanger=box(swing,iron,0,0,0,.068,link.length,.054)
+ hanger.position.lerpVectors(top,foot,.5)
+ hanger.quaternion.setFromUnitVectors(new V(0,1,0),link.normalize())
+ axle(swing,gold,top.x,top.y,top.z,.048,.17,6)
  const coil=[]
  for(let i=0;i<=180;i++){
   const t=i/180

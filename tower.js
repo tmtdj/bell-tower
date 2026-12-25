@@ -130,7 +130,6 @@ const grip=group(cord)
 cyl(grip,red,0,0,0,.067,.74)
 for(let i=-17;i<=17;i++)mesh(grip,new T.TorusGeometry(.064,.006,5,24),red,0,i*.021,0).rotation.x=pi/2
 for(let s of [-1,1])for(let i=0;i<3;i++)cyl(grip,rope,0,s*(.37+.018*i),0,.054-i*.009,.019)
-box(scene,wood,-1.23,-2.72,.38,1.16,.22,1.78)
 const arms=[makeHammer(-.22,1),makeHammer(.53,.86)]
 let audio,sound,strikes=0
 function unlock(){
@@ -161,25 +160,34 @@ const pivot=.325*unit, radius=1.326*unit, m=mass*.019,L=1.19*unit
 const A=inertia+220*(.41*unit)**2+52*radius**2*.72+9+m*pivot**2
 const B=m*L*1.35*unit,C=m*L*pivot,G=gravity*(moment-220*.41*unit-40*.06*unit+m*pivot)
 const limit=.34
-let forceTime=0,notice='',hold=0
+let pulling=false,effort=0,opposing=false,notice='',hold=0
 const energy=()=>speed**2+2*G/A*(1-Math.cos(angle))
-function drive(v){
- brake=false;timers.fill(0)
- forceTime=Math.min(.48,forceTime+v*.42)
- if(speed<-.35){notice='Against the swing · momentum lost';hold=1.1}
+function beginPull(){
+ unlock()
+ brake=false
+ pulling=true
+ hold=0
+}
+function releasePull(){
+ if(opposing){notice='Against the swing · momentum lost';hold=.85}
+ pulling=false;effort=0;opposing=false
 }
 $('ring').onclick=()=>{
- unlock();drive(0);forceTime=0
+ unlock();releasePull();brake=false
  speed=(speed<0?-1:1)*Math.sqrt(Math.max(0,2*G/A*(Math.cos(angle)-Math.cos(1.02))))
  notice='Manual override';hold=1.3
 }
-$('stop').onclick=()=>{brake=true;forceTime=0}
+$('stop').onclick=()=>{releasePull();brake=true}
 const buttons=[$('one'),$('two')]
 buttons.forEach((b,i)=>b.onclick=()=>{unlock();if(!timers[i])timers[i]=.38})
 function step(dt){
  const d=angle-clap,H=C*Math.cos(d),det=A*B-H*H
- const torque=forceTime>0&&energy()<2*G/A*(1-Math.cos(1.32))?510*radius:0
- forceTime=Math.max(0,forceTime-dt);hold-=dt
+ // The rope always applies torque in one direction. Power = torque * speed,
+ // so pulling on the return takes energy out even at the swing limit.
+ effort=pulling?Math.min(1,effort+dt/.36):0
+ opposing=pulling&&speed<-.055
+ const torque=(speed<0||energy()<2*G/A*(1-Math.cos(1.32)))?570*radius*effort:0
+ hold-=dt
  const f=torque-G*Math.sin(angle)-C*Math.sin(d)*cv**2-A*(brake?7:.09)*speed
  const q=-m*gravity*L*Math.sin(clap)+C*Math.sin(d)*speed**2-B*(brake?6:.13)*(cv-speed)
  speed+=(B*f-H*q)/det*dt;cv+=(A*q-H*f)/det*dt
@@ -212,25 +220,37 @@ function resize(){
 resize();window.onresize=resize
 const pull=$('pull')
 function project(y){return new V(1.66,y,1.326).project(camera)}
-for(let el of [canvas,pull]){
+for(const el of [canvas,pull]){
  el.onpointerdown=e=>{
- unlock();el.setPointerCapture(e.pointerId)
- let pt=project(0),end=project(-5)
- let u=(1-2*e.clientY/innerHeight-pt.y)/(end.y-pt.y)
- let lineX=pt.x+u*(end.x-pt.x)
- drag={x:e.clientX,y:e.clientY,rope:el===pull||Math.abs(e.clientX-(1+lineX)*innerWidth/2)<34&&e.clientY>(1-pt.y)*innerHeight/2,total:0}
+  if(drag||e.button!==0)return
+  const pt=project(0),end=project(-5)
+  const u=(1-2*e.clientY/innerHeight-pt.y)/(end.y-pt.y)
+  const lineX=pt.x+u*(end.x-pt.x)
+  const rope=el===pull||(Math.abs(e.clientX-(1+lineX)*innerWidth/2)<34&&u>=0&&u<=1.2)
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,rope}
+  el.setPointerCapture(e.pointerId)
+  if(rope)beginPull()
  }
  el.onpointermove=e=>{
- if(!drag)return
- let dx=e.clientX-drag.x,dy=e.clientY-drag.y
- if(drag.rope){
- let impulse=Math.min(1.13-drag.total,Math.max(0,dy)*6/innerHeight)
- if(impulse>0){drive(impulse);drag.total+=impulse}
- }else{yaw-=dx*.006;pitch=T.MathUtils.clamp(pitch+dy*.005,-1.25,.48)}
- drag.x=e.clientX;drag.y=e.clientY
+  if(!drag||drag.id!==e.pointerId||drag.rope)return
+  yaw-=(e.clientX-drag.x)*.006
+  pitch=T.MathUtils.clamp(pitch+(e.clientY-drag.y)*.005,-1.25,.48)
+  drag.x=e.clientX;drag.y=e.clientY
  }
- el.onlostpointercapture=()=>drag=null
+ el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{
+  if(drag?.id!==e.pointerId)return
+  if(drag.rope)releasePull()
+  drag=null
+ }
 }
+pull.oncontextmenu=e=>e.preventDefault()
+pull.onkeydown=e=>{
+ if(e.code==='Space'||e.code==='Enter'){e.preventDefault();if(!e.repeat)beginPull()}
+}
+pull.onkeyup=e=>{if(e.code==='Space'||e.code==='Enter')releasePull()}
+pull.onblur=()=>{if(!drag)releasePull()}
+window.onblur=()=>{drag=null;releasePull()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){drag=null;releasePull()}})
 canvas.onwheel=e=>zoom=T.MathUtils.clamp(zoom*Math.exp(.001*e.deltaY),.58,1.35)
 const clock=new T.Clock()
 function frame(){
@@ -239,13 +259,13 @@ function frame(){
  sound?.move(angle,Math.cos(yaw)*Math.cos(pitch))
  swing.rotation.x=angle;tongue.rotation.x=clap-angle
  grip.position.y=T.MathUtils.clamp(-(camera.aspect<.8?3.16:1.88)-angle*1.326,-4.3,-.39)
- let moving=energy()>.01||brake||forceTime>0
+ let moving=energy()>.01||brake||pulling
  arms.forEach((g,i)=>{
  let t=timers[i]
  const wind=t>.22?(t-.22)/.16:t/.22
- g.rotation.z=moving?.65:contact[i]?0:t>.22?.12*wind+.25*Math.sin(pi*wind):.12*(1-wind**3)
+ g.rotation.z=contact[i]?0:t>.22?.12*wind+.25*Math.sin(pi*wind):.12*(1-wind**3)
  contact[i]=false
- buttons[i].disabled=moving||t>0
+ buttons[i].disabled=t>0
  })
  let target=Math.min(2.62,.92/camera.aspect+.57)
  let r=zoom*Math.max(5.65,5.95/camera.aspect)
@@ -257,10 +277,17 @@ function frame(){
  flashLight.intensity=storm*23
  sun.intensity=9.5*(1-storm)
  pipeline()
- let pt=project(grip.position.y)
- pull.style.left=T.MathUtils.clamp((1+pt.x)*innerWidth/2,44,innerWidth-44)+'px'
- pull.style.top=T.MathUtils.clamp((1-pt.y)*innerHeight/2,110,innerHeight-135)+'px'
- $('hint').textContent=brake?'Slowing down…':hold>0?notice:moving?'Hardcore · Find the rhythm':'Drag down on the rope · Drag elsewhere to orbit'
+ // The grip travels with the wheel but the target stays put between pulls.
+ const pt=project(camera.aspect<.8?-3.16:-1.88)
+ pull.style.left=T.MathUtils.clamp((1+pt.x)*innerWidth/2,61,innerWidth-61)+'px'
+ pull.style.top=T.MathUtils.clamp((1-pt.y)*innerHeight/2,110,innerHeight-147)+'px'
+ pull.classList.toggle('active',pulling)
+ pull.classList.toggle('against',opposing)
+ $('fill').style.transform='scaleX('+effort+')'
+ const label=pulling?'Effort '+Math.round(effort*100)+'%':'Hold to pull'
+ if($('label').textContent!==label)$('label').textContent=label
+ const hint=brake?'Slowing down…':opposing?'Pulling against the swing · slowing down':pulling?'Release as the rope starts to rise':hold>0?notice:moving?'Hold as the rope falls · Release as it rises':'Hold the rope to pull · Drag elsewhere to orbit'
+ if($('hint').textContent!==hint)$('hint').textContent=hint
  requestAnimationFrame(frame)
 }
 frame()

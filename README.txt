@@ -1,9 +1,9 @@
 THE BELFRY  |  Three.js browser prototype
 
 Open index.html in a WebGL-enabled browser. Keep the files together. No server required.
-Drag the rope down about a fifth of the screen and release. Let it return.
+Press and hold the rope or Hold to pull. Release as the rope rises.
 Build momentum by repeating with the swing. Pulling on the return costs energy.
-Use either hammer when the bell has stopped. Ring now adds a powered swing.
+Tap either hammer at rest or during a swing. Ring now adds a powered swing.
 Brake damps the motion. Drag elsewhere to orbit, scroll to zoom, ↺ resets the view.
 
 The proportions are inspired by the supplied photograph. The lathed shell is
@@ -12,7 +12,7 @@ at an assumed bronze density of 8750 kg/m³. The clapper is modeled at 1.9%
 of that weight. A coupled two-pendulum model includes inertia, gravity,
 damping, rope torque and inelastic clapper contacts. The wheel, stock and
 counterweight masses, friction and impact parameters are estimates.
-The pull uses a bounded force pulse. The rope path and hammer strokes are
+Holding builds force over 0.36 seconds. The rope path and hammer strokes are
 animated, and the sound is synthesized. The model is not a surveyed replica.
 Background and texture artwork generated for this project.
 
@@ -43,6 +43,5 @@ renderer. Idle scenes stop redrawing after temporal accumulation.
 Rigid groups are batched by material. No physics or sound data is baked.
 
 The two custom hammer models use lower bearings and domed striking faces.
-Their rest angle is 0.12 radians from contact. Their retracted angle is
-0.65 radians. The tips are placed against the bell profile at the soundbow.
+Their rest angle is 0.12 radians from contact. They ride on the headstock through the swing. The tips are placed against the bell profile at the soundbow.
 These are original parametric models, not scans of a particular mechanism.
