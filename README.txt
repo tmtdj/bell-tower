@@ -61,3 +61,6 @@ photograph. Hidden elevations, landscaping and dimensions are estimated.
 The ten-storey interior is a simulation, not a survey of Mieders.
 Direct links use ?view=belfry, hammers, wheel, under, floor, outside or spire.
 Hammer II favours the low hum while Hammer I emphasizes upper partials.
+
+The outdoor view uses generated scenery textures for the distant valley and
+foliage. The church and grounds are modeled in Three.js.

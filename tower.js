@@ -10,6 +10,7 @@ function tex(src,n=1,m=1){
  const t=loader.load(src,img=>img.userData.ready?.());t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(n,m);t.anisotropy=4;return t
 }
 const sky=tex(assets.sky),oak=tex(assets.wood),rock=tex(assets.stone,2,2)
+const valley=tex(mountains),foliage=tex(yew)
 scene.background=sky
 const env=daylight()
 scene.environment=env
@@ -278,7 +279,7 @@ const views={
  wheel:{yaw:.88,pitch:-.15,x:.91,y:.55,r:5.5,fov:43},
  under:{yaw:-.17,pitch:-1.28,x:0,y:1.1,r:3.38,fov:56},
  floor:{yaw:0,pitch:-1.53,fov:29},
- outside:{yaw:.045,pitch:-.194,x:-4,y:11,r:217,fov:45},
+ outside:{yaw:.062,pitch:-.205,x:-5,y:12,r:217,fov:45},
  spire:{yaw:.085,pitch:-.155,x:0,y:-19,r:159,fov:41}
 }
 let view,yaw,pitch,zoom,cameraCut=0
@@ -302,9 +303,9 @@ function placeCamera(){
   const extent=exterior.visible?74:3
   Object.assign(sun.shadow.camera,{left:-extent,right:extent,bottom:-extent,top:extent,near:.1,far:exterior.visible?300:14})
   sun.shadow.camera.updateProjectionMatrix()
-  if(exterior.visible)sun.position.set(81,93,66)
+  if(exterior.visible)sun.position.set(92,88,57)
   else sun.position.set(-1.85,2.35,-5)
-  sun.shadow.normalBias=exterior.visible?.07:.004
+  sun.shadow.normalBias=exterior.visible?.026:.004
  }
  if(view===views.floor){
   // Stay at standing eye height. Zoom changes the lens, not the height.

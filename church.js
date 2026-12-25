@@ -5,9 +5,29 @@ function mieders(parent){
  const building=group(parent,0,3,0)
  building.scale.setScalar(64/306)
  const material=(color,roughness=.91)=>new T.MeshStandardMaterial({color,roughness})
+ let seed=724
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ function detailTexture(plant){
+  const c=document.createElement('canvas');c.width=c.height=512
+  const g=c.getContext('2d')
+  g.fillStyle=plant?'#789148':'#eeeae1';g.fillRect(0,0,512,512)
+  for(let n=0;n<57000;n++){
+   const x=rand()*512,y=rand()*512
+   const size=n<160?60:n<3600?9:1.6
+   g.globalAlpha=size>2?.085:plant?.58:.19
+   g.fillStyle=plant?['#374218','#a3ac4e','#dbce7a','#4d751e'][n%4]:n%2?'#ffffff':'#ab9b88'
+   g.fillRect(x,y,size,size*(plant?2.4:1))
+  }
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
+  t.wrapS=t.wrapT=T.RepeatWrapping
+  return t
+ }
  const lime=material(0xfaf5e9),trim=material(0xd5cfc3),dark=material(0x171d1f),green=material(0x344c40)
  const brass=material(0xe4ac42,.41),snow=material(0xfffaf0),grass=material(0x82933f)
  const bark=material(0x564738),pine=material(0x344d19),leaves=material(0x526925),edge=material(0x512d23)
+ lime.map=detailTexture(false);lime.bumpMap=lime.map;lime.bumpScale=.1
+ trim.map=lime.map;trim.color.setHex(0xd1cabc)
+ green.color.setHex(0x41574b)
  function tiles(colors,rows,cols){
   const c=document.createElement('canvas');c.width=c.height=512
   const g=c.getContext('2d')
@@ -17,7 +37,10 @@ function mieders(parent){
   const w=512/cols,h=512/rows
   for(let j=0;j<rows;j++)for(let i=-1;i<cols;i++){
    g.fillStyle=colors[Math.floor(random()*colors.length)]
-   g.fillRect((i+j%2*.5)*w,j*h,w-.45,h-1)
+   const x=(i+j%2*.5)*w,y=j*h
+   g.fillRect(x,y,w-.45,h-1)
+   g.fillStyle='#21160d44';g.fillRect(x,y,w,1.3)
+   g.fillStyle='#fff4cc55';g.fillRect(x,y+h-1.6,w,.65)
   }
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
   map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4
@@ -40,13 +63,16 @@ function mieders(parent){
  }
  function opening(p,x,y,z,w,h){
   const r=w/2
+  for(let s of [-1,1])block(p,trim,x+s*(r+.56),y+(h-r)/2,z+.19,1.1,h-r,2.1)
+  mesh(p,new T.TorusGeometry(r+.52,.74,6,24,Math.PI),trim,x,y+h-r,z+.43)
   block(p,dark,x,y+(h-r)/2,z,w,h-r,.8)
   disc(p,dark,x,y+h-r,z,r)
   for(let j=.8;j<h-.5;j+=2.1){
    const half=Math.sqrt(r*r-Math.max(0,j-h+r)**2)
    block(p,green,x,y+j,z+.47,half*1.93,1.58,.81).rotation.x=-.26
   }
-  block(p,trim,x,y-.6,z,w+2,1.25,2.1)
+  block(p,trim,x,y-.6,z,w+2,1.25,2.5)
+  block(p,lime,x,y-.21,z+.52,w+2.6,.59,3.2)
  }
  for(let side=0;side<4;side++){
   const face=group(building)
@@ -108,11 +134,21 @@ function mieders(parent){
   block(p,lime,0,eaves/2,0,width,eaves,depth)
   const run=depth/2+6
   for(let s of [-1,1]){
-   const gable=panel(p,lime,[[s*width/2,eaves,-depth/2],[s*width/2,eaves,depth/2],[s*width/2,eaves+rise,0]],s<0?[0,1,2]:[2,1,0])
+   panel(p,lime,[[s*width/2,eaves,-depth/2],[s*width/2,eaves,depth/2],[s*width/2,eaves+rise,0]],s<0?[0,1,2]:[2,1,0])
    const plane=group(p,0,eaves+rise/2,s*run/2);plane.rotation.x=s*Math.atan2(rise,run)
    block(plane,greyTile,0,0,0,width+10,2.2,Math.hypot(run,rise)+2)
    block(plane,edge,0,-1,s*Math.hypot(run,rise)/2,width+10,2,1.5)
    block(plane,dark,0,1.55,0,width+8,.7,1.1)
+  }
+  for(let n=0;n<2;n++){
+   const dx=(n-.5)*width*.47
+   block(p,edge,dx,eaves+rise*.66,depth*.194,13,10,9)
+   block(p,dark,dx,eaves+rise*.66,depth*.194+4.62,9,7,.55)
+   block(p,greyTile,dx,eaves+rise*.66+5,depth*.194,16,1.2,12).rotation.x=.13
+  }
+  for(const x of [-width*.47,width*.47]){
+   cyl(p,brass,x,eaves+rise+3,0,.62,9)
+   ball(p,brass,x,eaves+rise+7,0,1.27)
   }
   block(p,trim,0,eaves-2,0,width+4,4,depth+4)
   for(let xx=-width/2+17;xx<width/2-5;xx+=43){
@@ -123,32 +159,47 @@ function mieders(parent){
  nave(-72,338,78,114,159,-71)
  nave(118,138,53,66,119,-72)
  // Ground and churchyard.
- grass.map=wood.map;grass.color.setHex(0xbde879)
+ grass.map=detailTexture(true);grass.color.setHex(0xdaedbf);grass.map.repeat.set(28,28)
+ grass.bumpMap=grass.map;grass.bumpScale=.19
  block(building,grass,0,-308,0,2400,4,2400)
- let seed=724
- const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ // Three crossed foliage planes and a trunk per tree. Alpha testing keeps
+ // the silhouette and its shadow intact when viewed from the side.
+ const needles=new T.MeshStandardMaterial({map:foliage,alphaTest:.47,side:T.DoubleSide,
+  roughness:1,emissiveMap:foliage,emissive:0x858585})
  function tree(x,z,h){
-  cyl(building,bark,x,-306+h*.3,z,3,h*.6,9)
-  for(let i=0;i<42;i++){
-   const t=i/42,a=i*2.4,r=h*.14*(1-t*t)
-   const crown=mesh(building,new T.SphereGeometry(h*(.08+rand()*.044)*(1-.66*t),12,9),i%4?pine:leaves,x+r*Math.cos(a),-306+h*(.19+.78*t),z+r*Math.sin(a))
-   crown.scale.y=1.85
-   const points=crown.geometry.attributes.position
-   for(let j=0;j<points.count;j++){
-    const scale=.8+.42*rand()
-    points.setXYZ(j,points.getX(j)*scale,points.getY(j)*scale,points.getZ(j)*scale)
-   }
-   crown.geometry.computeVertexNormals()
+  cyl(building,bark,x,-306+h*.056,z,Math.min(3,h*.017),h*.112,9)
+  for(let i=0;i<3;i++){
+   const foliageCard=mesh(building,new T.PlaneGeometry(h*.56,h),needles,x,-306+h/2,z)
+   foliageCard.rotation.y=i*Math.PI/3
   }
  }
- tree(-115,47,146);tree(88,63,188);tree(176,-16,110);tree(-227,-53,90)
+ tree(-115,47,146);tree(88,63,183);tree(176,-16,110);tree(-227,-53,90)
+ for(let i=0;i<115;i++){
+  const a=i/64*Math.PI*2,r=420+rand()*175
+  if(Math.cos(a)<.7)tree(Math.sin(a)*r,Math.cos(a)*r,40+rand()*112)
+ }
  for(let x=-270;x<=272;x+=6){
   if(Math.abs(x)<20)continue
-  block(building,bark,x,-289,129,4.1,34,3)
-  cyl(building,bark,x,-271,129,2.15,3,4)
+  block(building,bark,x,-293,129,3.9,26,2.3)
+  mesh(building,new T.CylinderGeometry(.05,2.77,3.7,4),bark,x,-278.2,129).rotation.y=Math.PI/4
  }
  for(const s of [-1,1]){
-  for(let y of [-300,-282])block(building,bark,s*144,y,127,254,3,4)
-  block(building,pine,s*146,-284,106,237,44,21)
+  for(let y of [-300,-287])block(building,bark,s*144,y,127,254,2.7,3)
+  for(let x=28;x<264;x+=8)tree(s*x,105+rand()*5,32+rand()*16)
+ }
+ // Flagstone approach and inset wooden door behind the churchyard gate.
+ opening(building,0,-305,38.55,20,34)
+ for(let i=0;i<8;i++)block(building,bark,(i-3.5)*2.3,-294,40,2.1,23,.66)
+ for(let i=0;i<4;i++)block(building,trim,0,-305.8+.5*i,52-3*i,28,1,3)
+ const path=material(0xcabda6);path.map=lime.map
+ for(let row=0;row<120;row++){
+  const z=55+row*9.5,x=6*Math.sin(row*.064)
+  for(let col=0;col<3;col++)block(building,path,x+(col-1)*9,-305.91,z,8.94,.18,9.42)
+ }
+ const petals=[material(0xffddd8),material(0xa41f51),material(0xffcf54)]
+ for(let i=0;i<115;i++){
+  const x=(i%2?1:-1)*(22+rand()*204)
+  const shrub=mesh(building,new T.SphereGeometry(3+rand()*2.5,6,5),i%4?pine:leaves,x,-302+rand()*2,141+rand()*6)
+  mesh(building,new T.SphereGeometry(1.7,5,4),petals[i%3],x,shrub.position.y+4,shrub.position.z)
  }
 }
