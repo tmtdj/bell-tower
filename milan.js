@@ -530,19 +530,51 @@ block(terrace,iron,0,1.864,0,.27,.04,.13)
 bells[3].tongue.parent.children[0].material=bronze
 
 function milanAudio(ctx){
- const master=ctx.createDynamicsCompressor(),out=ctx.createGain(),space=ctx.createConvolver(),wet=ctx.createGain()
- master.threshold.value=-14;master.ratio.value=5;out.gain.value=.57
- master.connect(out).connect(ctx.destination);space.connect(wet).connect(master)
- const tail=ctx.createBuffer(2,ctx.sampleRate*6,ctx.sampleRate)
- for(let c=0;c<2;c++){
-  const a=tail.getChannelData(c)
-  let v=0
-  for(let j=0;j<a.length;j++){
-   v=.82*v+.18*(Math.random()*2-1)
-   if(j>.036*ctx.sampleRate)a[j]=v*Math.exp(-6.9*j/a.length)
+ // One aligned recorded attack and a quieter, individually tuned bronze tail.
+ const samples=(window.vallettaStrikes||[]).map(([pitch,encoded])=>{
+  const raw=atob(encoded),buf=ctx.createBuffer(1,raw.length/2,24000)
+  const data=buf.getChannelData(0)
+  for(let j=0;j<data.length;j++){
+   const word=raw.charCodeAt(2*j)+256*raw.charCodeAt(2*j+1)
+   data[j]=(word>=32768?word-65536:word)/32768
   }
+  return {pitch,buf}
+ })
+ const master=ctx.createDynamicsCompressor(),out=ctx.createGain(),guard=ctx.createWaveShaper()
+ master.threshold.value=-11;master.knee.value=9;master.ratio.value=5
+ master.attack.value=.002;master.release.value=.38;out.gain.value=.86
+ guard.curve=Float32Array.from({length:4097},(_,i)=>{
+  const x=i/2048-1
+  return Math.abs(x)<=.72?x:Math.sign(x)*(.72+.2*Math.tanh((Math.abs(x)-.72)/.2))
+ })
+ master.connect(out).connect(guard).connect(ctx.destination)
+ // A strike keeps its acoustic space through camera cuts. Lazy construction
+ // avoids setting up unused convolvers on the first gesture.
+ const spaces=new Map()
+ function field(id){
+  if(spaces.has(id))return spaces.get(id)
+  const [rt,delay]=[[4.8,.051],[8.6,.035],[3.25,.014]][id]
+  const space=ctx.createConvolver(),rate=ctx.sampleRate
+  const impulse=ctx.createBuffer(2,Math.ceil(rate*rt),rate)
+  const pole=1-Math.exp(-2*Math.PI*2600/rate)
+  let seed=381+id
+  for(let c=0;c<2;c++){
+   const data=impulse.getChannelData(c)
+   let low=0,energy=0
+   for(let j=Math.ceil(delay*rate);j<data.length;j++){
+    const t=j/rate-delay
+    const noise=(seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648-1
+    low+=pole*(noise-low)
+    const v=(low+.65*(noise-low)*Math.exp(-7*t/rt))*Math.min(1,t/.045)*Math.exp(-6.91*t/rt)
+    data[j]=v;energy+=v*v
+   }
+   const norm=1/Math.sqrt(energy)
+   for(let j=0;j<data.length;j++)data[j]*=norm
+  }
+  space.normalize=false;space.buffer=impulse;space.connect(master)
+  spaces.set(id,space)
+  return space
  }
- space.normalize=false;space.buffer=tail
  // Individual modeled castings. Only the nominal notes are documented.
  // Ratios, mode splitting and decay times are estimates.
  const voices=[
@@ -551,34 +583,42 @@ function milanAudio(ctx){
   [[.498,1,1.187,1.485,2.007,2.619,3.015,3.91,4.21,5.38,6.58,8.04,9.39],.87,.82,.86],
   [[.51,1,1.21,1.51,2.02,2.71,3.06,4.03,4.4,5.47,6.8,8.1,9.5],1.2,.36,.53]
  ]
- const tap=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.05),ctx.sampleRate)
- const noise=tap.getChannelData(0)
- for(let j=0;j<noise.length;j++)noise[j]=(Math.random()*2-1)*Math.exp(-j/(ctx.sampleRate*.005))
  return {strike(i){
-  const hz=specs[i][2],t=ctx.currentTime+.006,panNode=ctx.createStereoPanner()
-  panNode.pan.value=[0,-.32,.32,0][i]
-  const filter=ctx.createBiquadFilter()
-  filter.frequency.value=[1950,3800,2900,1460,1280,7900,7900,6400][view]
-  wet.gain.setTargetAtTime([.014,.016,.009,.038,.041,.008,.008,.015][view],t,.15)
-  filter.connect(panNode);panNode.connect(master);panNode.connect(space)
+  const hz=specs[i][2],space=field(view===3||view===4?1:view===5||view===6?2:0)
+  const t=ctx.currentTime+.004,pan=ctx.createStereoPanner()
+  pan.pan.value=[0,-.32,.32,0][i]
+  const color=ctx.createBiquadFilter(),dry=ctx.createGain(),send=ctx.createGain()
+  color.type='highshelf';color.frequency.value=2700
+  color.gain.value=[-1,0,-1,-2,-2,2,2,1][view]
+  dry.gain.value=[.52,.55,.57,.39,.38,.65,.65,.59][view]
+  // Give the direct impact a short lead over the diffuse field.
+  const wet=[.48,.46,.34,.65,.69,.32,.32,.39][view]
+  send.gain.setValueAtTime(wet*.58,t)
+  send.gain.linearRampToValueAtTime(wet,t+.21)
+  color.connect(dry).connect(pan).connect(master)
+  color.connect(send).connect(space)
   const [modes,split,decay,level]=voices[i]
-  const src=ctx.createBufferSource(),impact=ctx.createGain(),contact=ctx.createBiquadFilter()
-  src.buffer=tap;contact.frequency.value=hz*8;impact.gain.value=.27*level
-  src.connect(contact).connect(impact).connect(filter);src.start(t)
-  const amplitudes=[.118,.099,.063,.029,.103,.046,.039,.017,.024,.021,.015,.013,.008]
-  const seconds=[20,15,12,8,7.8,4.1,3.4,2.7,1.8,1.2,.69,.36,.18]
+  const sample=samples[[1,2,0,0][i]]
+  if(sample){
+   const src=ctx.createBufferSource(),gain=ctx.createGain()
+   src.buffer=sample.buf;src.playbackRate.value=hz/sample.pitch
+   gain.gain.value=level
+   src.connect(gain).connect(color);src.start(t)
+  }
+  const amplitudes=[.055,.052,.082,.022,.097,.026,.037,.021,.022,.018,.014,.012,.009]
+  const seconds=[18,14,12,8,9,5,4.6,3.8,2.4,1.8,1.3,.79,.43]
   modes.forEach((ratio,k)=>{
-   const attack=t+(k<2?.023:k<5?.007:.0015)
+   const attack=t+(sample?.085:k<2?.018:.002)
    const end=t+seconds[k]*decay
    for(const side of [-1,1]){
     const osc=ctx.createOscillator(),gain=ctx.createGain()
     const offset=side*split*.5*Math.sqrt(ratio)*(1+.23*Math.cos(k*5+i))
     osc.frequency.value=ratio*hz+offset
-    const peak=level*amplitudes[k]*(side<0?.69:.36)
+    const peak=level*amplitudes[k]*(side<0?.69:.36)*(sample?.47:1.75)
     gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(peak,attack)
     gain.gain.exponentialRampToValueAtTime(peak*.001,end)
     gain.gain.linearRampToValueAtTime(0,end+.01)
-    osc.connect(gain).connect(filter);osc.start(t);osc.stop(end+.02)
+    osc.connect(gain).connect(color);osc.start(t);osc.stop(end+.02)
    }
   })
  }}

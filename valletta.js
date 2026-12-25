@@ -354,7 +354,7 @@ for(const s of [-1,1]){
  for(const a of [-1,1])block(yoke,iron,a*.34*r,-.04,0,.09,.48,.56)
  yoke.traverse(o=>{if(o.isMesh)dynamic.add(o)})
  towerSwings[index===0?0:1]={yoke,tongue,bell,index,omega:index===0?3.5:5.1,
-  max:index===0?.39:.67,angle:0,speed:0,last:0,active:false}
+  max:index===0?.20:.29,angle:0,speed:0,last:0,active:false}
  for(const h of [1.5,11,11.5,21.5,22,29.8,30.3])block(outside,white,x,h,-3.4,8.7,.32,7.9)
  for(const a of [-1,1])block(outside,white,x+a*3.5,11,.05,.54,20,.38)
  if(s>0){
@@ -668,7 +668,7 @@ function updateTowers(now){
   const dt=(now-s.last)/1000
   s.last=now
   // Analytic damped pendulum keeps its phase even on slow frames.
-  const w=s.omega,d=.91,a=s.angle,b=(s.speed+d*a)/w
+  const w=s.omega,d=1.65,a=s.angle,b=(s.speed+d*a)/w
   const fade=Math.exp(-d*dt),cs=Math.cos(w*dt),sn=Math.sin(w*dt)
   s.angle=fade*(a*cs+b*sn)
   s.speed=fade*w*(b*cs-a*sn)-d*s.angle
@@ -793,7 +793,7 @@ function frame(){
   if(impact){sound?.strike(i);r.pending=false}
   if(!impact&&t>.65&&r.rest)continue
   r.rest=!impact&&t>.65
-  const motion=impact?1:t<.115?Math.sin(t/.115*pi/2):Math.exp(-8*(t-.115))*Math.cos((t-.115)*12)
+  const motion=impact?1:t<.115?Math.sin(t/.115*pi/2):Math.exp(-12*(t-.115))*Math.cos((t-.115)*9)
   if(r.hammer)r.pivot.rotation.z=r.rest?0:-.38*motion
   else r.pivot.rotation.x=r.rest?0:-.48*motion
   r.button.classList.toggle('active',t<.29)

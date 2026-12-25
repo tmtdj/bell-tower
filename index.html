@@ -98,13 +98,13 @@ body.milan h1{font-size:clamp(24px,6vw,46px)}
 <details id="credits" hidden><summary aria-label="Map attribution" title="Map attribution">ⓘ</summary><a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · Land Tirol</a></details>
 <script src="three.min.js"></script><script src="assets.js"></script><script src="bell-audio.js?v=11"></script><script src="light.js"></script><script src="surfaces.js?v=9"></script><script src="hammers.js?v=3"></script><script src="render.js?v=20"></script><script src="alpine.js"></script><script src="terrain.js?v=9"></script><script src="village.js?v=9"></script><script src="church.js?v=9"></script><script src="sanctuary.js?v=9"></script><script src="nave.js?v=9"></script><script src="ertingen.js?v=9"></script><script src="lauragais.js?v=11"></script><script src="common.js?v=19"></script><script>
 const entry=document.createElement('script')
-entry.src=valletta?'valletta.js?v=3':milan?'milan.js?v=19':lagarde?'lagarde.js?v=19':'tower.js?v=17'
-if(lagarde||valletta){
+entry.src=valletta?'valletta.js?v=4':milan?'milan.js?v=20':lagarde?'lagarde.js?v=19':'tower.js?v=17'
+if(lagarde||valletta||milan){
  const strikes=document.createElement('script')
- strikes.src=valletta?'valletta-strikes.js?v=1':'lagarde-strikes.js?v=1'
+ strikes.src=(valletta||milan)?'valletta-strikes.js?v=1':'lagarde-strikes.js?v=1'
  strikes.onload=()=>document.body.appendChild(entry)
  strikes.onerror=()=>{
-  if(!valletta){window.lagardeStrikes=[];document.body.appendChild(entry);return}
+  if(!valletta){if(lagarde)window.lagardeStrikes=[];document.body.appendChild(entry);return}
   const backup=document.createElement('script')
   backup.src='lagarde-strikes.js?v=1'
   backup.onload=strikes.onload

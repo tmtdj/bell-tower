@@ -134,8 +134,9 @@ are artistic approximations. Coronation plays Barnaba, Ambrogio and Santa
 Maria in six descending rounds, omitting the normally silent terrace bell.
 Their modeled strike tones are about 309, 247 and 206 Hz. The exact offsets
 from nominal pitch, split resonances, clapper timing and decay are estimates.
-Each casting has its own synthesized modes and the acoustic mix varies by view.
-It is not a recording of the Milan bells.
+The attack uses individual strikes retuned from the supplied Ertingen video.
+Each casting adds modeled resonances. Stereo reverb varies between the
+square, nave and bell chambers. These are approximations of Milan's acoustics.
 
 Façade and chancel textures by Julian Lupyan, CC0 1.0, used on 3D surfaces.
 https://commons.wikimedia.org/wiki/File:Milan_Cathedral,_Fa%C3%A7ade,_2025.jpg
