@@ -43,5 +43,11 @@ renderer. Idle scenes stop redrawing after temporal accumulation.
 Rigid groups are batched by material. No physics or sound data is baked.
 
 The two custom hammer models use lower bearings and domed striking faces.
-Their rest angle is 0.12 radians from contact. They ride on the headstock through the swing. The tips are placed against the bell profile at the soundbow.
+The pivots stay fixed to the left timber sill. A tap during a swing arms
+the hammer until the soundbow passes within reach. Only the hammer arm
+moves to strike and rebound.
 These are original parametric models, not scans of a particular mechanism.
+
+The prime is tuned to approximately 233 Hz (B-flat 3). Clapper level follows both swing energy and contact speed. The direct sound
+changes level, brightness and travel time as the mouth turns. Individual
+strikes vary in attack and modal balance while retaining the same pitches.

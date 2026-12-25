@@ -130,7 +130,8 @@ const grip=group(cord)
 cyl(grip,red,0,0,0,.067,.74)
 for(let i=-17;i<=17;i++)mesh(grip,new T.TorusGeometry(.064,.006,5,24),red,0,i*.021,0).rotation.x=pi/2
 for(let s of [-1,1])for(let i=0;i<3;i++)cyl(grip,rope,0,s*(.37+.018*i),0,.054-i*.009,.019)
-const arms=[makeHammer(-.22,1),makeHammer(.53,.86)]
+box(scene,wood,-1.36,-2.65,0,.66,.32,1.22)
+const arms=[makeHammer(-.27,1),makeHammer(.27,.86)]
 let audio,sound,strikes=0
 function unlock(){
  if(!audio){audio=new AudioContext();sound=bellAudio(audio)}
@@ -140,7 +141,7 @@ function chime(kind,power,side){
  strikes++
  sound?.strike(kind,power,side)
 }
-const contact=[false,false]
+const contact=[false,false],waiting=[false,false]
 let angle=0,speed=0,clap=0,cv=0,brake=false,cool=0,timers=[0,0],drag=null
 // SI units. Integrate thin annuli through the bell profile about the axle.
 const unit=.56,gravity=9.81
@@ -196,13 +197,34 @@ function step(dt){
  let sign=Math.sign(clap-angle),hit=(cv-speed)*sign
  clap=angle+sign*limit
  if(hit>0){
- if(hit>.24&&cool<=0){chime(2,Math.min(1,.14+hit*.32),sign);cool=.12}
+ if(hit>.24&&cool<=0){
+  // Combine the speed of the clapper relative to the shell with swing
+  // energy, including the potential energy carried at each turning point.
+  const swingLevel=Math.min(1,Math.sqrt(energy()/(2*G/A*(1-Math.cos(1.32)))))
+  const impact=hit/(hit+1.4)
+  chime(2,Math.min(1,(.13+.92*swingLevel)*(.46+.94*impact)),sign)
+  cool=.12
+ }
  const impulse=1.24*hit*sign/(A+B+2*H)
  speed+=(B+H)*impulse;cv-=(A+H)*impulse
  }
  }
  if(brake&&energy()<.001&&Math.abs(cv)+Math.abs(clap)<.04){angle=speed=clap=cv=0;brake=false}
- timers.forEach((t,i)=>{if(t>.22&&t-dt<=.22){chime(i,1);contact[i]=true};timers[i]=Math.max(0,t-dt)})
+ timers.forEach((t,i)=>{
+  if(t<=0)return
+  if(t>.22 && t-dt<=.22){
+   // Hold the cocked hammer until the soundbow comes back into reach.
+   if(Math.abs(angle)>.15 || strikeAngle(arms[i],angle)===null){
+    waiting[i]=true
+    timers[i]=.22+1e-6
+    return
+   }
+   waiting[i]=false
+   chime(i,1)
+   contact[i]=true
+  }
+  timers[i]=Math.max(0,t-dt)
+ })
 }
 let yaw=-.22,pitch=-.335,zoom=1
 $('home').onclick=()=>{yaw=.42;pitch=-.205;zoom=1}
@@ -256,14 +278,24 @@ const clock=new T.Clock()
 function frame(){
  let dt=Math.min(.15,clock.getDelta())
  while(dt>0){let s=Math.min(dt,1/180);step(s);dt-=s}
- sound?.move(angle,Math.cos(yaw)*Math.cos(pitch))
+ sound?.move(angle,Math.cos(yaw)*Math.cos(pitch),undefined,-Math.sin(pitch))
  swing.rotation.x=angle;tongue.rotation.x=clap-angle
  grip.position.y=T.MathUtils.clamp(-(camera.aspect<.8?3.16:1.88)-angle*1.326,-4.3,-.39)
  let moving=energy()>.01||brake||pulling
  arms.forEach((g,i)=>{
  let t=timers[i]
- const wind=t>.22?(t-.22)/.16:t/.22
- g.rotation.z=contact[i]?0:t>.22?.12*wind+.25*Math.sin(pi*wind):.12*(1-wind**3)
+ const rest=.18
+ const wind=Math.max(0,(t-.22)/.16)
+ const hit=contact[i] || (t>0 && t<=.22)
+ const limit=hit && Math.abs(angle)<.24 ? strikeAngle(g,angle) : null
+ if(hit){
+  const recoil=contact[i]?0:1-(t/.22)**4
+  g.rotation.z=limit===null?rest:limit+(rest-limit)*recoil
+ }else if(t>0){
+  const approach=waiting[i]?0:Math.max(0,1-wind*3)
+  const target=approach && Math.abs(angle)<.24?strikeAngle(g,angle):null
+  g.rotation.z=rest+.18*Math.sin(pi*wind)+(target===null?0:(target-rest)*approach)
+ }else g.rotation.z=rest
  contact[i]=false
  buttons[i].disabled=t>0
  })
@@ -286,7 +318,7 @@ function frame(){
  $('fill').style.transform='scaleX('+effort+')'
  const label=pulling?'Effort '+Math.round(effort*100)+'%':'Hold to pull'
  if($('label').textContent!==label)$('label').textContent=label
- const hint=brake?'Slowing down…':opposing?'Pulling against the swing · slowing down':pulling?'Release as the rope starts to rise':hold>0?notice:moving?'Hold as the rope falls · Release as it rises':'Hold the rope to pull · Drag elsewhere to orbit'
+ const hint=waiting.some(Boolean)?'Hammer ready · waiting for the bell':brake?'Slowing down…':opposing?'Pulling against the swing · slowing down':pulling?'Release as the rope starts to rise':hold>0?notice:moving?'Hold as the rope falls · Release as it rises':'Hold the rope to pull · Drag elsewhere to orbit'
  if($('hint').textContent!==hint)$('hint').textContent=hint
  requestAnimationFrame(frame)
 }
