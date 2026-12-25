@@ -71,7 +71,11 @@ function weatherSurface(shader){
  shader.fragmentShader=shader.fragmentShader.replace('#include <lights_physical_fragment>',`
  if(outdoorMode==1.||outdoorMode==3.){
    float wet=smoothstep(.35,.91,inverseTransformDirection(normal,viewMatrix).y);
-   roughnessFactor=mix(roughnessFactor,.24,wet*.72);
+   #ifdef POROUS_PAVING
+    roughnessFactor=max(.74,roughnessFactor*.91);
+   #else
+    roughnessFactor=mix(roughnessFactor,.24,wet*.72);
+   #endif
  }
  #include <lights_physical_fragment>`)
  shader.fragmentShader='uniform float outdoorMode;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -83,7 +87,9 @@ function weatherSurface(shader){
      outgoingLight=mix(outgoingLight,snowLight,.94*exposed);
    }else{
      outgoingLight*=1.-.3*exposed;
-     outgoingLight+=vec3(.09,.13,.16)*exposed*pow(1.-abs(dot(normal,normalize(vViewPosition))),4.);
+     #ifndef POROUS_PAVING
+      outgoingLight+=vec3(.09,.13,.16)*exposed*pow(1.-abs(dot(normal,normalize(vViewPosition))),4.);
+     #endif
    }
  }
  #include <opaque_fragment>`)
@@ -183,7 +189,7 @@ function completeMaterials(){
    if(!m?.isMeshStandardMaterial||m.transparent||seen.has(m))continue
    seen.add(m)
    if(!m.normalMap&&!m.bumpMap){
-    m.normalMap=normalMap;m.normalScale.setScalar(m.metalness>.35?.085:.23)
+    m.normalMap=normalMap;m.normalScale.setScalar(m.defines?.POROUS_PAVING?.012:m.metalness>.35?.085:.23)
    }
    if(!m.roughnessMap)m.roughnessMap=roughnessMap
    m.needsUpdate=true

@@ -153,3 +153,10 @@ Photographic details by Julian Lupyan (CC0), cropped for the 3D surfaces
 https://commons.wikimedia.org/wiki/File:Nave_of_St._John%27s_Co-Cathedral.jpg
 https://commons.wikimedia.org/wiki/File:Chancel_of_St._John%27s_Co-Cathedral.jpg
 https://commons.wikimedia.org/wiki/File:Facade_of_St._John%27s_Co-Cathedral%2C_Valletta%2C_Malta.jpg
+Valletta uses retuned individual Lagarde impact samples from the supplied
+recording, layered with synthesized bronze resonances. The notes follow
+the inventory. The octave choices and acoustic response are illustrative.
+Pinto and Carola Francisca share a beam in the model. The exact rack,
+clapper travel, mouth diameters and surrounding streets are approximations.
+https://www.stjohnscocathedral.com/2025/06/24/new-bell-carola-francisca-cast-for-st-johns-co-cathedral-joining-the-grandmaster-pinto-bell/
+https://campaners.com/php/campanes1.php?numer=3370
