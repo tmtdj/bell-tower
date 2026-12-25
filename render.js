@@ -136,10 +136,10 @@ function buildPipeline(){
   ridge=mix(foothills,ridge,smoothstep(.28,.36,t));
   return mix(air,ridge,opacity);
  }
- vec3 readColor(vec2 uv){
+ vec3 readColor(vec2 uv,vec3 sky){
   vec4 c=texture2D(colorTex,uv);
   if(c.a<.5){
-   vec3 sky=valleyColor(uv);
+
    if(flash>0.){
     float line=.245+.075*uv.y+.018*sin(uv.y*63.)+.006*sin(uv.y*200.)+.002*sin(uv.y*550.);
     float d=abs(uv.x-line);
@@ -152,10 +152,13 @@ function buildPipeline(){
  void main(){
   vec4 m=texture2D(velTex,v);
   float z=m.z;
-  vec3 c=readColor(v),lo=c,hi=c;
+  // Sample once before depth branches so texture derivatives stay
+  // continuous across the far clip plane and foliage silhouettes.
+  vec3 landscape=valleyColor(v);
+  vec3 c=readColor(v,landscape),lo=c,hi=c;
   for(int j=0;j<4;j++){
    vec2 axis=j<2?vec2(1,0):vec2(0,1);
-   vec3 k=readColor(v+axis*px*(j%2==0?1.:-1.));
+   vec3 k=readColor(v+axis*px*(j%2==0?1.:-1.),landscape);
    lo=min(lo,k);hi=max(hi,k);
   }
   float occ=0.;
@@ -170,19 +173,19 @@ function buildPipeline(){
     float edge=max(0.,2.*z-l-r);
     occ+=smoothstep(.012+outdoors*.15,.115+outdoors*.23,edge)*(1.-smoothstep(.12+outdoors*.65,.67+outdoors*1.35,dz));
    }
-   if(outdoors>.5 || z>180.){
-    // Fade only the meadow. Trees and roof silhouettes must stay opaque.
-    vec4 farClip=worldRay*vec4(v*2.-1.,1.,1.);
-    float height=eye.y+z*(farClip.y-eye.y*farClip.w);
-    float fade=smoothstep(focus.x+155.,focus.x+239.,z)*(1.-smoothstep(${floorY+.15},${floorY+.55},height));
-    vec3 hills=valleyColor(v);
-    c=mix(c,hills,fade);hi=max(hi,c);lo=min(lo,c);
-   }
    float shade=exp(-occ*.145);
    c*=shade;lo*=.55;
    float haze=outdoors>.5?.012:min(.26,1.-exp(-.006*max(0.,z-1./focus.y)))*(1.-smoothstep(165.,265.,z));
    vec3 fog=mix(vec3(.27,.295,.33),vec3(.71,.81,.94),outdoors)*haze;
    c=c*(1.-haze)+fog;hi+=fog;lo*=1.-haze;
+   if(outdoors>.5 || z>180.){
+    // Fade only the meadow. Trees and roof silhouettes must stay opaque.
+    vec4 farClip=worldRay*vec4(v*2.-1.,1.,1.);
+    float height=eye.y+z*(farClip.y-eye.y*farClip.w);
+    float fade=smoothstep(focus.x+155.,focus.x+239.,z)*(1.-smoothstep(${floorY+.15},${floorY+.55},height));
+    vec3 hills=landscape;
+    c=mix(c,hills,fade);hi=max(hi,c);lo=min(lo,c);
+   }
   }
   vec3 light=(1.-outdoors)*texture2D(glowTex,v).r*mix(vec3(.077,.048,.024),vec3(.18,.28,.52),flash);
   c+=light;lo+=light*.75;hi+=light*1.25;
