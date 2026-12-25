@@ -2,8 +2,8 @@
 // In this local frame the eaves are at 0, the ground at -306 and the
 // tower 75 units wide. Positive Z faces the viewer in the reference.
 function mieders(parent){
- const building=group(parent,0,3,0)
- building.scale.setScalar(64/306)
+ let building=group(parent,0,floorY+306*towerHeight/604,0)
+ building.scale.setScalar(towerHeight/604)
  const material=(color,roughness=.91)=>new T.MeshStandardMaterial({color,roughness})
  let seed=724
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -128,10 +128,22 @@ function mieders(parent){
  cyl(building,brass,0,288,0,.47,21)
  block(building,brass,0,294,0,9,.78,.9)
  ball(building,brass,3,296,0,1.6)
+ // The bell room shares its surrounding geometry with the outdoor views.
+ // Only the tower shell itself would mask the arched openings.
+ building=group(grounds,0,floorY+306*towerHeight/604,0)
+ building.scale.setScalar(towerHeight/604)
  // Long nave and lower chancel set back behind the bell tower.
  function nave(x,width,eaves,rise,depth,z){
   const p=group(building,x,-306,z)
   block(p,lime,0,eaves/2,0,width,eaves,depth)
+  for(const sign of [-1,1]){
+   const end=group(p,sign*(width/2+.8),0,0);end.rotation.y=sign*pi/2
+   opening(end,0,eaves+13,0,9,21)
+   opening(end,0,0,0,23,39)
+   block(end,bark,0,13,1.1,22,26,1)
+   block(end,edge,0,13,1.8,.7,26,.6)
+   for(const offset of [-1,1])opening(end,offset*depth*.31,15,0,13,eaves-24)
+  }
   const run=depth/2+6
   for(let s of [-1,1]){
    panel(p,lime,[[s*width/2,eaves,-depth/2],[s*width/2,eaves,depth/2],[s*width/2,eaves+rise,0]],s<0?[0,1,2]:[2,1,0])
@@ -158,25 +170,78 @@ function mieders(parent){
  }
  nave(-72,338,78,114,159,-71)
  nave(118,138,53,66,119,-72)
- // Ground and churchyard.
- grass.map=detailTexture(true);grass.color.setHex(0xdaedbf);grass.map.repeat.set(28,28)
+ // Map-local metres. Reserve each roof perimeter before planting.
+ const roofs=[[0,0,84,84,0],[-72,-71,350,175,0],[118,-72,151,134,0]]
+ const perMetre=604/52.3
+ const russet=tiles(['#864937','#744639','#905344','#79493a'],24,40)
+ const shutter=material(0x653d27)
+ for(const [i,[cx,cz,length,depth,degrees,height]] of village.entries()){
+  const x=cx*perMetre,z=cz*perMetre,a=degrees*pi/180
+  const w=length*.91,d=depth*.91
+  roofs.push([x,z,(w+2)*perMetre,(d+2)*perMetre,a])
+  const p=group(building,x,-306,z)
+  p.scale.setScalar(perMetre);p.rotation.y=-a
+  p.userData={x:cx/.56,z:cz/.56,radius:Math.hypot(w,d)/1.12}
+  houses.push(p)
+  const rise=Math.min(height*.41,d*(i===0?.65:.27)),e=height-rise
+  const tile=i%3===1?russet:greyTile
+  block(p,lime,0,e/2,0,w,e,d)
+  const run=d/2+.73,slope=Math.atan2(rise,d/2)
+  for(const sign of [-1,1]){
+   const g=group(p,sign*w/2,0,0);g.rotation.y=sign*pi/2
+   panel(g,i%2?shutter:lime,[[-d/2,e,0],[d/2,e,0],[0,height,0]],[0,1,2])
+   block(p,tile,0,height-run/2*Math.tan(slope),sign*run/2,w+1.35,.24,run/Math.cos(slope)+.16).rotation.x=sign*slope
+   const face=group(p,0,0,sign*d/2);face.rotation.y=sign<0?pi:0
+   for(const [wall,span] of [[face,w],[g,d]]){
+    const count=Math.max(1,Math.floor(span/3))
+    for(let j=0;j<count;j++)for(let y=1.5;y<e-.68;y+=2.95){
+     const u=((j+.5)/count-.5)*span
+     block(wall,dark,u,y,.035,1.04,1.38,.13)
+     block(wall,trim,u,y,.12,.064,1.38,.05)
+     block(wall,trim,u,y-.71,.1,1.29,.1,.25)
+     if(i%2)for(const s of [-1,1])block(wall,shutter,u+s*.77,y,.042,.41,1.36,.1)
+    }
+    if(e>5&&wall===g){
+     block(wall,shutter,0,3.38,.6,span*.7,.21,1.35)
+     block(wall,shutter,0,4.27,1.2,span*.7,.1,.1)
+     for(let u=-span*.34;u<span*.35;u+=.24)block(wall,shutter,u,3.86,1.2,.15,.84,.09)
+    }
+   }
+  }
+  if(i)block(p,trim,w*.24,height-.3,.64,.62,2.34,.62)
+ }
+ function clearOfBuildings(x,z,r){
+  return roofs.every(([cx,cz,w,d,a])=>{
+   const u=(x-cx)*Math.cos(a)+(z-cz)*Math.sin(a)
+   const v=(z-cz)*Math.cos(a)-(x-cx)*Math.sin(a)
+   return Math.hypot(Math.max(0,Math.abs(u)-w/2),Math.max(0,Math.abs(v)-d/2))>r+2
+  })
+ }
+
+ grass.map=detailTexture(true);grass.color.setHex(0xdaedbf);grass.map.repeat.set(94,94)
  grass.bumpMap=grass.map;grass.bumpScale=.19
- block(building,grass,0,-308,0,2400,4,2400)
+ block(building,grass,0,-308,0,8000,4,8000)
  // Three crossed foliage planes and a trunk per tree. Alpha testing keeps
  // the silhouette and its shadow intact when viewed from the side.
  const needles=new T.MeshStandardMaterial({map:foliage,alphaTest:.47,side:T.DoubleSide,
   roughness:1,emissiveMap:foliage,emissive:0x858585})
  function tree(x,z,h){
+  if(!clearOfBuildings(x,z,h*.28))return
   cyl(building,bark,x,-306+h*.056,z,Math.min(3,h*.017),h*.112,9)
   for(let i=0;i<3;i++){
    const foliageCard=mesh(building,new T.PlaneGeometry(h*.56,h),needles,x,-306+h/2,z)
    foliageCard.rotation.y=i*Math.PI/3
   }
  }
- tree(-115,47,146);tree(88,63,183);tree(176,-16,110);tree(-227,-53,90)
+ tree(-115,64,146);tree(130,38,132);tree(237,-16,110);tree(-285,-53,90)
  for(let i=0;i<115;i++){
-  const a=i/64*Math.PI*2,r=420+rand()*175
-  if(Math.cos(a)<.7)tree(Math.sin(a)*r,Math.cos(a)*r,40+rand()*112)
+  const a=i/64*Math.PI*2,r=355+rand()*500
+  if(Math.cos(a)<.48)tree(Math.sin(a)*r,Math.cos(a)*r,40+rand()*112)
+ }
+ // A distant belt beyond the longest orbit breaks up the meadow edge.
+ for(let i=0;i<470;i++){
+  const a=rand()*2*pi,r=1440+rand()*245
+  tree(Math.sin(a)*r,Math.cos(a)*r,85+rand()*145)
  }
  for(let x=-270;x<=272;x+=6){
   if(Math.abs(x)<20)continue
@@ -192,13 +257,14 @@ function mieders(parent){
  for(let i=0;i<8;i++)block(building,bark,(i-3.5)*2.3,-294,40,2.1,23,.66)
  for(let i=0;i<4;i++)block(building,trim,0,-305.8+.5*i,52-3*i,28,1,3)
  const path=material(0xcabda6);path.map=lime.map
- for(let row=0;row<120;row++){
+ for(let row=0;row<28;row++){
   const z=55+row*9.5,x=6*Math.sin(row*.064)
   for(let col=0;col<3;col++)block(building,path,x+(col-1)*9,-305.91,z,8.94,.18,9.42)
  }
  const petals=[material(0xffddd8),material(0xa41f51),material(0xffcf54)]
  for(let i=0;i<115;i++){
   const x=(i%2?1:-1)*(22+rand()*204)
+  if(!clearOfBuildings(x,144,10))continue
   const shrub=mesh(building,new T.SphereGeometry(3+rand()*2.5,6,5),i%4?pine:leaves,x,-302+rand()*2,141+rand()*6)
   mesh(building,new T.SphereGeometry(1.7,5,4),petals[i%3],x,shrub.position.y+4,shrub.position.z)
  }

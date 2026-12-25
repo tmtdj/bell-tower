@@ -10,7 +10,7 @@ function tex(src,n=1,m=1){
  const t=loader.load(src,img=>img.userData.ready?.());t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(n,m);t.anisotropy=4;return t
 }
 const sky=tex(assets.sky),oak=tex(assets.wood),rock=tex(assets.stone,2,2)
-const valley=tex(mountains),foliage=tex(yew)
+const relief=tex(reliefMap),valley=tex(mountains),foliage=tex(yew)
 scene.background=sky
 const env=daylight()
 scene.environment=env
@@ -28,22 +28,27 @@ sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-3,right:3,bottom:-3,t
 add(scene,new T.HemisphereLight(0xc3d3ee,0x755847,.19))
 add(scene,new T.DirectionalLight(0xffedce,1.72),3,1.15,3.8)
 // Stone arcade
-// Ten 3.584 m storeys. The uppermost is the open belfry.
-// All dimensions use the same 0.56 m scene unit as the bell.
-const floorY=3-10*6.4,eyeY=floorY+2.85
+// Land Tirol 0.5 m surface minus terrain at the spire gives ~52 m.
+// Estimate the axle in the lower paired openings, not at the roofline.
+const towerHeight=52.3/.56, floorY=-35.4,eyeY=floorY+2.85
+const houses=[],grounds=group(scene)
 const shaft=group(scene),exterior=group(scene)
 mieders(exterior)
+const interior=group(scene,180,0,0),art=tex(sanctuaryArt)
+buildNave(interior)
 const door=wood.clone();door.color.setHex(0x584137)
 for(let side=0;side<4;side++){
  const bay=group(shaft)
  bay.rotation.y=side*pi/2
- for(let level=0;level<9;level++){
+ for(let level=0;level<5;level++){
   const y=-3.4-level*6.4,bottom=y-6.4
-  const entrance=level===8&&side===2
+  const entrance=level===4&&side===2
   const width=entrance?2.45:.73,height=entrance?4.05:2.55
   const sill=bottom+(entrance?0:1.55)
   // Deep reveals in the wall leave real openings for daylight.
-  if(level>0){
+  if(level>0 && !entrance && (side!==0 && side!==2 || level===1)){
+   box(bay,stone,0,y-3.2,-4,8,6.42,.55)
+  }else if(level>0){
    for(const s of [-1,1]){
     box(bay,stone,s*(2+width/4),y-3.2,-4,4-width/2,6.42,.55)
    }
@@ -145,9 +150,22 @@ for(let s of [-1,1]){
  cyl(swing,iron,s*.42,.59,z,.064,.073,6)
  }
  box(swing,iron,s*.42,.54,0,.09,.04,.47)
- hoop(swing,bronze,s*.23,-.187,0,.15,.046)
+ // Two pairs of cast ears with iron crosspins and retaining straps.
+ for(const z of [-.079,.079]){
+  const arch=new T.CatmullRomCurve3([new V(s*.065,-.266,z),new V(s*.095,-.154,z),new V(s*.18,-.135,z),new V(s*.248,-.167,z),new V(s*.274,-.28,z)])
+  mesh(swing,new T.TubeGeometry(arch,22,.031,10,false),bronze)
+ }
+ cyl(swing,iron,s*.174,-.188,0,.026,.555).rotation.x=pi/2
+ for(const z of [-.24,.24]){
+  box(swing,iron,s*.174,.032,z,.064,.505,.039)
+  cyl(swing,iron,s*.174,-.188,z*1.155,.036,.027,6).rotation.x=pi/2
+ }
+ box(swing,iron,s*.174,.25,0,.068,.04,.5)
+ const ear=new T.CatmullRomCurve3([new V(0,-.26,s*.052),new V(0,-.149,s*.108),new V(0,-.146,s*.195),new V(0,-.269,s*.248)])
+ mesh(swing,new T.TubeGeometry(ear,20,.034,10,false),bronze)
  for(let x of [.43,.83])cyl(swing,iron,x*s,.06,.24,.045,.045,6).rotation.x=pi/2
 }
+cyl(swing,bronze,0,-.222,0,.088,.097)
 const profile=[[.035,-.25],[.24,-.26],[.32,-.28],[.374,-.318],[.403,-.365],[.422,-.425],[.437,-.52],[.451,-.68],[.463,-.85],[.482,-1.05],[.505,-1.19],[.532,-1.31],[.567,-1.42],[.61,-1.515],[.662,-1.592],[.735,-1.671],[.818,-1.74],[.85,-1.767],[.85,-1.79],[.782,-1.79],[.713,-1.745],[.641,-1.696],[.576,-1.635],[.53,-1.55],[.491,-1.43],[.452,-1.22],[.427,-1.05],[.402,-.76],[.385,-.53],[.37,-.43],[.34,-.383],[.29,-.35],[.035,-.326]]
 mesh(swing,new T.LatheGeometry(profile.slice().reverse().map(p=>new T.Vector2(...p)),160),bronze)
 for(let [r,y] of [[.421,-.43],[.436,-.52],[.447,-.65],[.451,-.68],[.568,-1.42],[.58,-1.45],[.821,-1.746]])hoop(swing,gold,0,y,0,r,.009).rotation.x=pi/2
@@ -274,18 +292,21 @@ function step(dt){
 }
 // Orbit centre, distance and field of view are independent of the physics.
 const views={
- belfry:{yaw:-.22,pitch:-.335,x:.39,y:1.15,r:5.65,fov:39},
+ belfry:{yaw:.29,pitch:-.225,x:.39,y:1.15,r:5.65,fov:39},
  hammers:{yaw:.53,pitch:.085,x:-.8,y:1.55,r:3.85,fov:40},
  wheel:{yaw:.88,pitch:-.15,x:.91,y:.55,r:5.5,fov:43},
  under:{yaw:-.17,pitch:-1.28,x:0,y:1.1,r:3.38,fov:56},
- floor:{yaw:0,pitch:-1.53,fov:29},
- outside:{yaw:.062,pitch:-.205,x:-5,y:12,r:217,fov:45},
- spire:{yaw:.085,pitch:-.155,x:0,y:-19,r:159,fov:41}
+ inside:{yaw:0,pitch:-.177,fov:57},
+ floor:{yaw:0,pitch:-1.50,fov:29},
+ outside:{yaw:.062,pitch:-.164,x:-3,y:-1,r:158,fov:45},
+ spire:{yaw:.085,pitch:-.155,x:0,y:-27,r:116,fov:41}
 }
 let view,yaw,pitch,zoom,cameraCut=0
 function selectView(){
  view=views[$('view').value]
- yaw=view.yaw;pitch=view.pitch;zoom=1;cameraCut++
+ $('credit').hidden=view===views.inside||view===views.floor
+ const portrait=view===views.belfry&&innerWidth<innerHeight
+ yaw=portrait?-.09:view.yaw;pitch=portrait?-.12:view.pitch;zoom=1;cameraCut++
 }
 const requestedView=new URLSearchParams(location.search).get('view')
 if(Object.hasOwn(views,requestedView))$('view').value=requestedView
@@ -295,9 +316,11 @@ selectView()
 function placeCamera(){
  const aspect=camera.aspect,wide=view===views.belfry
  exterior.visible=view===views.outside||view===views.spire
+ interior.visible=view===views.inside
  shaft.visible=view===views.floor
- camera.far=exterior.visible?420:90
- camera.near=exterior.visible?3:.04
+ grounds.visible=!shaft.visible&&!interior.visible
+ camera.far=exterior.visible?560:grounds.visible?310:90
+ camera.near=exterior.visible?.45:.04
  if(sun.userData.exterior!==exterior.visible){
   sun.userData.exterior=exterior.visible
   const extent=exterior.visible?74:3
@@ -307,9 +330,20 @@ function placeCamera(){
   else sun.position.set(-1.85,2.35,-5)
   sun.shadow.normalBias=exterior.visible?.026:.004
  }
+ if(interior.visible){
+  yaw=T.MathUtils.clamp(yaw,-.66,.66)
+  pitch=T.MathUtils.clamp(pitch,-1.2,.35)
+  camera.far=38
+  camera.fov=Math.min(105,(aspect<.8?85:57)*zoom)
+  camera.updateProjectionMatrix()
+  camera.position.set(180,1.6,11.8)
+  camera.lookAt(180-Math.sin(yaw)*Math.cos(pitch),1.6-Math.sin(pitch),11.8-Math.cos(yaw)*Math.cos(pitch))
+  camera.updateMatrixWorld()
+  return
+ }
  if(view===views.floor){
   // Stay at standing eye height. Zoom changes the lens, not the height.
-  camera.fov=(aspect<.8?43:32)*zoom
+  camera.fov=(aspect<.8?40:29)*zoom
   camera.updateProjectionMatrix()
   camera.position.set(.56,eyeY,2.52)
   camera.lookAt(.56-Math.sin(yaw)*Math.cos(pitch),eyeY-Math.sin(pitch),2.52-Math.cos(yaw)*Math.cos(pitch))
@@ -318,10 +352,27 @@ function placeCamera(){
  }
  const y=wide?Math.min(2.62,.92/aspect+.57):view.y
  let r=zoom*(wide?Math.max(5.65,5.95/aspect):view.r)
- if(!exterior.visible&&pitch<-.7)r=Math.min(r,(7.48-y)/-Math.sin(pitch))
+ // Constrain the actual orbit after zoom, including wheel input without a drag.
+ if(exterior.visible)pitch=T.MathUtils.clamp(pitch,Math.asin((floorY+2.85+y)/r),.145)
+ if(!exterior.visible){
+  // Keep the eye below the headstock ceiling and above the lower gallery.
+  const ceiling=Math.asin(Math.min(1,(y+1.35)/r))
+  pitch=T.MathUtils.clamp(pitch,view===views.under?-1.55:-.66,Math.min(.085,ceiling))
+  for(const house of houses)house.visible=true
+ }
+ if(!exterior.visible&&pitch<0)r=Math.min(r,(7.48-y)/-Math.sin(pitch))
  const fov=wide?view.fov:Math.min(91,view.fov*Math.max(1,Math.sqrt(.99/aspect)))
  camera.fov=exterior.visible?view.fov:fov;camera.updateProjectionMatrix()
  camera.position.set(view.x+r*Math.sin(yaw)*Math.cos(pitch),r*Math.sin(pitch)-y,r*Math.cos(yaw)*Math.cos(pitch))
+ if(exterior.visible){
+  // Cut away foreground homes only where they obscure the church.
+  for(const house of houses){
+   const {x,z,radius}=house.userData
+   const along=x*Math.sin(yaw)+z*Math.cos(yaw)
+   const lateral=Math.abs(x*Math.cos(yaw)-z*Math.sin(yaw))
+   house.visible=along<18 || lateral>radius+14 || camera.position.y>floorY+22+along*.48
+  }
+ }
  camera.lookAt(view.x,-y,0);camera.updateMatrixWorld()
 }
 const flashLight=add(scene,new T.DirectionalLight(0xb9d8ff,0),-1,2,-4)
@@ -345,7 +396,7 @@ for(const el of [canvas,pull]){
   const dx=(end.x-pt.x)*innerWidth/2,dy=(pt.y-end.y)*innerHeight/2
   const x=e.clientX-(1+pt.x)*innerWidth/2,y=e.clientY-(1-pt.y)*innerHeight/2
   const u=T.MathUtils.clamp((x*dx+y*dy)/Math.max(1,dx*dx+dy*dy),0,1)
-  const rope=el===pull||Math.hypot(x-u*dx,y-u*dy)<30
+  const rope=el===pull||!exterior.visible&&!interior.visible&&Math.hypot(x-u*dx,y-u*dy)<30
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,rope}
   el.setPointerCapture(e.pointerId)
   if(rope)beginPull()
@@ -353,7 +404,7 @@ for(const el of [canvas,pull]){
  el.onpointermove=e=>{
   if(!drag||drag.id!==e.pointerId||drag.rope)return
   yaw-=(e.clientX-drag.x)*.006
-  pitch=T.MathUtils.clamp(pitch+(e.clientY-drag.y)*(view===views.floor?.0015:.005),exterior.visible?-.24:-1.566,.48)
+  pitch=T.MathUtils.clamp(pitch+(e.clientY-drag.y)*(view===views.floor?.0015:.005),exterior.visible?-.42:-1.566,exterior.visible?.145:.48)
   drag.x=e.clientX;drag.y=e.clientY
  }
  el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{
@@ -401,7 +452,7 @@ function frame(){
  const age=(performance.now()-boltTime)/1000
  storm=age<1.6?Math.min(age*18,1)*Math.exp(-2.95*age):0
  flashLight.intensity=storm*23
- sun.intensity=(exterior.visible?2.05:9.5)*(1-storm)
+ sun.intensity=(exterior.visible?2.05:interior.visible?.85:9.5)*(1-storm)
  pipeline()
  // The grip travels with the wheel but the target stays put between pulls.
  const pt=project(camera.aspect<.8?-3.16:-1.88)
@@ -412,7 +463,7 @@ function frame(){
  $('fill').style.transform='scaleX('+effort+')'
  const label=pulling?'Effort '+Math.round(effort*100)+'%':'Hold to pull'
  if($('label').textContent!==label)$('label').textContent=label
- const hint=waiting.some(Boolean)?'Hammer ready · waiting for the bell':brake?'Slowing down…':opposing?'Pulling against the swing · slowing down':pulling?'Release as the rope starts to rise':hold>0?notice:moving?'Hold as the rope falls · Release as it rises':exterior.visible?'':'Hold the rope to pull · Drag elsewhere to orbit'
+ const hint=waiting.some(Boolean)?'Hammer ready · waiting for the bell':brake?'Slowing down…':opposing?'Pulling against the swing · slowing down':pulling?'Release as the rope starts to rise':hold>0?notice:moving?'Hold as the rope falls · Release as it rises':exterior.visible||interior.visible?'':'Hold the rope to pull · Drag elsewhere to orbit'
  if($('hint').textContent!==hint)$('hint').textContent=hint
  requestAnimationFrame(frame)
 }

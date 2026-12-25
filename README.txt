@@ -1,4 +1,4 @@
-THE BELFRY  |  Three.js browser prototype
+MIEDERS BELLS  |  Three.js browser prototype
 
 Open index.html in a WebGL-enabled browser. Keep the files together. No server required.
 Press and hold the rope or Hold to pull. Release as the rope rises.
@@ -48,19 +48,30 @@ the hammer until the soundbow passes within reach. Only the hammer arm
 moves to strike and rebound.
 These are original parametric models, not scans of a particular mechanism.
 
-The prime is tuned to approximately 233 Hz (B-flat 3). Clapper level follows both swing energy and contact speed. The direct sound
+The hammer prime is about 233 Hz. For a brighter sound, clapper modes are transposed eight semitones higher and their gain increased. Clapper level follows both swing energy and contact speed. The direct sound
 changes level, brightness and travel time as the mouth turns. Individual
 strikes vary in attack and modal balance while retaining the same pitches.
 
 Camera views
-Use the dropdown below The Belfry. Choose Tower floor for a view up
-the ten-storey shaft, or Mieders church for the full exterior. Spire
-frames the upper tower. The reset arrow restores the current view.
-The exterior is an original 3D interpretation of the supplied Mieders
-photograph. Hidden elevations, landscaping and dimensions are estimated.
-The ten-storey interior is a simulation, not a survey of Mieders.
-Direct links use ?view=belfry, hammers, wheel, under, floor, outside or spire.
+Use the menu below Mieders Bells. The arrow resets the current view.
+Direct links use ?view=belfry, hammers, wheel, under, floor, outside, spire or inside.
 Hammer II favours the low hum while Hammer I emphasizes upper partials.
 
-The outdoor view uses generated scenery textures for the distant valley and
-foliage. The church and grounds are modeled in Three.js.
+Model and data credits
+The church is a visual approximation. The tower uses an estimated 52.3 m
+total height from the highest sampled surface minus ground near the spire.
+The finial may extend above this. The simulated axle at 19.8 m approximates
+the lower belfry openings. Timber levels, crown, mechanism and wheel are
+illustrative. The nave uses a generated sanctuary relief and 3D furnishings.
+Foreground buildings that block the church are hidden at low camera angles.
+
+Land Tirol, DGM and DOM, CC BY 4.0
+https://www.data.gv.at/datasets/0454f5f3-1d8c-464e-847d-541901eb021a
+https://creativecommons.org/licenses/by/4.0/
+Local 0.5 m elevation layers sampled for height estimates. The terrain
+panorama uses a 40 km DGM extract resampled at 25 m with simulated
+land cover, lighting and atmospheric perspective. Sky and foliage are artwork.
+Village footprint approximations © OpenStreetMap contributors.
+https://www.openstreetmap.org/copyright
+The derived building table in village.js is available under ODbL 1.0.
+https://opendatacommons.org/licenses/odbl/1-0/

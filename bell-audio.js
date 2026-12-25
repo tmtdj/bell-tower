@@ -1,11 +1,11 @@
 // One bronze shell. Each row gives frequency, approximate 60 dB decay time,
 // doublet separation, then excitation by hammer I, hammer II and the clapper.
 const modes=[
- [98.6,15,.31, .042,1.68,.63],
+ [98.6,15,.31, .042,1.68,.27],
  [196.2,11,.54, .118,.58,.73],
  [234.8,12,.73, .16,.33,.98],
  [294.9,6,.94, .26,.32,.28],
- [392.4,8,1.08, 1.14,.32,.91],
+ [392.4,8,1.08, 1.14,.32,1.31],
  [522.3,4,1.8, .33,.27,.12],
  [588.6,5,1.46, .79,.76,.56],
  [805.7,4.4,2.1, .68,.82,.39],
@@ -62,7 +62,7 @@ function bellAudio(ctx){
   const vary=amount=>1+amount*(2*Math.random()-1)
   const hardness=vary(.16)
   const attack=[.0011,.0045,.0017][kind]/hardness
-  const strength=[.71,.95,1][kind]*power*vary(.055)
+  const strength=[.71,.95,1.65][kind]*power*vary(.055)
   for(const [hz,life,split,...weights] of modes){
    // A heavier, softer second hammer favours the octave-low hum.
    const damping=kind===1 && hz>500 ? .14 : 1
@@ -70,7 +70,7 @@ function bellAudio(ctx){
    const balance=(kind===2?side:kind?1:-1)*.14*Math.sin(hz*.09)*vary(.22)
    for(const dir of [-1,1]){
     const osc=ctx.createOscillator(),env=ctx.createGain()
-    osc.frequency.value=(hz+dir*split*.5)*2**(3/12)
+    osc.frequency.value=(hz+dir*split*.5)*2**((kind===2?11:3)/12)
     const peak=.087*strength*weights[kind]*bright*(.5+dir*(.18+balance))
     env.gain.setValueAtTime(0,now)
     env.gain.linearRampToValueAtTime(peak,now+attack)

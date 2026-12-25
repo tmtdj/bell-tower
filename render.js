@@ -1,7 +1,7 @@
 // Merge geometry only within the same rigid body. Each batch has a single
 // previous transform, so the wheel, clapper, hammers and rope can move independently.
 function batches(){
- const roots=new Set([scene,shaft,exterior,...walls,swing,tongue,grip,...arms])
+ const roots=new Set([scene,shaft,grounds,interior,exterior,...houses,...walls,swing,tongue,grip,...arms])
  const list=[]
  scene.updateMatrixWorld(true)
  for(const root of roots){
@@ -48,7 +48,8 @@ function localProbe(){
  const target=new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType})
  const capture=new T.CubeCamera(.08,18,target)
  capture.position.y=-1.05
- const hidden=[swing,...arms,grip,shaft,exterior]
+ const hidden=[swing,...arms,grip,shaft,grounds,interior,exterior]
+ const visibility=hidden.map(o=>o.visible)
  hidden.forEach(o=>o.visible=false)
  const saved=walls.map(w=>w.visible)
  walls.forEach(w=>w.visible=true)
@@ -57,7 +58,7 @@ function localProbe(){
  const pmrem=new T.PMREMGenerator(renderer)
  scene.environment=pmrem.fromCubemap(target.texture).texture
  pmrem.dispose();target.dispose()
- hidden.forEach(o=>o.visible=true)
+ hidden.forEach((o,i)=>o.visible=visibility[i])
  walls.forEach((w,i)=>w.visible=saved[i])
  scene.background=null
 }
@@ -83,14 +84,14 @@ function buildPipeline(){
  if(buffer){buffer.texture[1].minFilter=buffer.texture[1].magFilter=T.NearestFilter}
  let hist=new T.WebGLRenderTarget(1,1,opts),resolved=hist.clone(),glow=hist.clone(),blur=hist.clone()
  const uni={}
- for(const key of ['outdoors','colorTex','velTex','historyTex','glowTex','shaftTex','worldRay','lightMatrix','eye','flash','skyTex','px','shift','skyUV','weight','shutter','phase','focus'])uni[key]={value:null}
+ for(const key of ['terrainTex','outdoors','colorTex','velTex','historyTex','glowTex','shaftTex','worldRay','lightMatrix','eye','flash','skyTex','px','shift','skyUV','weight','shutter','phase','focus'])uni[key]={value:null}
  const fullscreen=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const quad=mesh(fullscreen,new T.PlaneGeometry(2,2),null);quad.frustumCulled=false
  function pass(code){
   const m=new T.ShaderMaterial({uniforms:uni,depthWrite:false,depthTest:false,
    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
    fragmentShader:`varying vec2 v;
-   uniform mat4 worldRay,lightMatrix; uniform vec3 eye; uniform float outdoors,flash; uniform sampler2D shaftTex; uniform sampler2D colorTex,velTex,historyTex,glowTex,skyTex;
+   uniform mat4 worldRay,lightMatrix; uniform vec3 eye; uniform float outdoors,flash; uniform sampler2D terrainTex,shaftTex; uniform sampler2D colorTex,velTex,historyTex,glowTex,skyTex;
    uniform vec2 px,shift,focus;uniform vec4 skyUV;
    uniform float weight,shutter,phase;
    `+code})
@@ -118,14 +119,27 @@ function buildPipeline(){
    gl_FragColor=vec4(vec3(sum*max(0.,t1-t0)/16.),1.);
  }`)
  const resolve=pass(`
+ vec3 valleyColor(vec2 uv){
+  vec4 farPoint=worldRay*vec4(uv*2.-1.,1.,1.);
+  vec3 ray=normalize(farPoint.xyz/farPoint.w-eye);
+  float heading=atan(ray.x,-ray.z);
+  float angle=asin(clamp(ray.y,-1.,1.));
+  float u=.5+heading/6.2831853;
+  float t=clamp(angle+.36+outdoors*.00072*max(0.,eye.y+28.),.003,.997);
+  vec3 ridge=texture2D(terrainTex,vec2(u,t)).rgb;
+  float opacity=smoothstep(.001,.012,max(ridge.r,max(ridge.g,ridge.b)));
+  vec2 st=vec2(.5-.48*sin(heading),clamp(.82+.34*angle,.78,.99));
+  vec3 air=texture2D(skyTex,st).rgb;
+  air=mix(air*1.65,air*.87+vec3(.034,.042,.049),outdoors);
+  ridge=ridge*mix(vec3(1.47,1.31,1.19),vec3(1.),outdoors);
+  vec3 foothills=texture2D(skyTex,vec2(st.x,.045+.48*t)).rgb;
+  ridge=mix(foothills,ridge,smoothstep(.28,.36,t));
+  return mix(air,ridge,opacity);
+ }
  vec3 readColor(vec2 uv){
   vec4 c=texture2D(colorTex,uv);
   if(c.a<.5){
-   vec3 sky=texture2D(skyTex,uv*skyUV.xy+skyUV.zw).rgb*1.63;
-   if(outdoors>.5){
-     vec2 st=(uv-.5)*vec2(min(1.,.5*px.y/px.x),min(1.,2.*px.x/px.y))+.5;
-     sky=texture2D(skyTex,st).rgb*vec3(.85,.78,.79)+vec3(.034,.042,.049);
-   }
+   vec3 sky=valleyColor(uv);
    if(flash>0.){
     float line=.245+.075*uv.y+.018*sin(uv.y*63.)+.006*sin(uv.y*200.)+.002*sin(uv.y*550.);
     float d=abs(uv.x-line);
@@ -156,13 +170,21 @@ function buildPipeline(){
     float edge=max(0.,2.*z-l-r);
     occ+=smoothstep(.012+outdoors*.15,.115+outdoors*.23,edge)*(1.-smoothstep(.12+outdoors*.65,.67+outdoors*1.35,dz));
    }
+   if(outdoors>.5 || z>180.){
+    // Fade only the meadow. Trees and roof silhouettes must stay opaque.
+    vec4 farClip=worldRay*vec4(v*2.-1.,1.,1.);
+    float height=eye.y+z*(farClip.y-eye.y*farClip.w);
+    float fade=smoothstep(focus.x+155.,focus.x+239.,z)*(1.-smoothstep(${floorY+.15},${floorY+.55},height));
+    vec3 hills=valleyColor(v);
+    c=mix(c,hills,fade);hi=max(hi,c);lo=min(lo,c);
+   }
    float shade=exp(-occ*.145);
    c*=shade;lo*=.55;
-   float haze=outdoors>.5?.012:1.-exp(-.013*max(0.,z-1./focus.y));
+   float haze=outdoors>.5?.012:min(.26,1.-exp(-.006*max(0.,z-1./focus.y)))*(1.-smoothstep(165.,265.,z));
    vec3 fog=mix(vec3(.27,.295,.33),vec3(.71,.81,.94),outdoors)*haze;
    c=c*(1.-haze)+fog;hi+=fog;lo*=1.-haze;
   }
-  vec3 light=(1.-outdoors)*texture2D(glowTex,v).r*mix(vec3(.139,.086,.041),vec3(.18,.28,.52),flash);
+  vec3 light=(1.-outdoors)*texture2D(glowTex,v).r*mix(vec3(.077,.048,.024),vec3(.18,.28,.52),flash);
   c+=light;lo+=light*.75;hi+=light*1.25;
   vec2 old=v-m.xy+shift;
   vec4 hist=texture2D(historyTex,old);
@@ -222,7 +244,7 @@ function buildPipeline(){
  const jitter=[[0,-.1667],[-.25,.1667],[.25,-.389],[-.375,-.056],[.125,.278],[-.125,-.278],[.375,.056],[-.4375,.389]]
  return function draw(){
   if(!ready){
-   if(!oak.image||!rock.image||!sky.image||!valley.image||!foliage.image)return
+   if(!art.image||!relief.image||!oak.image||!rock.image||!sky.image||!valley.image||!foliage.image)return
    objects=batches()
    if(advanced){localProbe();objects.forEach(motionOutput)}
    ready=true
@@ -256,6 +278,7 @@ function buildPipeline(){
   remember()
   camera.projectionMatrix.elements[8]=camera.projectionMatrix.elements[9]=0
   uni.colorTex.value=buffer.texture[0];uni.velTex.value=buffer.texture[1]
+  uni.terrainTex.value=relief
   uni.skyTex.value=exterior.visible?valley:sky;uni.historyTex.value=hist.texture
   uni.phase.value=(frameID%32)*1.21;uni.weight.value=frameID?Math.min(frameID/(frameID+1),still?.86:.72):0
   const distance=camera.position.distanceTo(new V(0,-1,0))
