@@ -14,15 +14,15 @@ const outside=group(scene),inside=group(scene),south=group(scene),east=group(sce
 const rooms=[outside,outside,outside,inside,inside,south,east,terrace]
 let dirty=true,view=0,pan=0,tilt=0,zoom=1,drag,program=[],time=0
 const matte=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.86,...extra})
-const marble=matte(0xead8ca),white=matte(0xfff6e8),rose=matte(0xb9a296),shadow=matte(0x514342),dark=matte(0x241e1b)
+const marble=matte(0xfff4de),white=matte(0xfff6e8),rose=matte(0xdecfba),shadow=matte(0x514342),dark=matte(0x241e1b)
 const gilt=matte(0xe4a533,{metalness:.72,roughness:.3})
-const sun=add(scene,new T.DirectionalLight(0xffe6c6,2.25),-45,73,30)
+const sun=add(scene,new T.DirectionalLight(0xfff6e8,2.25),-45,73,30)
 const ambient=add(scene,new T.HemisphereLight(0xfff8f2,0xceadb1,1))
 camera.far=1100
 renderer.shadowMap.enabled=true
 renderer.shadowMap.autoUpdate=false
 sun.castShadow=true
-sun.position.set(-80,136,18)
+sun.position.set(-72,109,66)
 sun.target=add(scene,new T.Object3D(),0,15,-58)
 Object.assign(sun.shadow.camera,{left:-113,right:113,top:118,bottom:-118,near:1,far:360})
 sun.shadow.camera.updateProjectionMatrix()
@@ -37,9 +37,9 @@ art.onload=()=>duomoArt.forEach((url,i)=>{
  img.src=url
 })
 document.body.append(art)
-const photo=i=>new T.MeshBasicMaterial({map:maps[i],toneMapped:false})
+const photo=i=>matte(0xfaf1ee,{map:maps[i],roughness:.92,emissiveMap:maps[i],emissive:i?0xf9e7d1:0x969da5})
 const face=photo(0),altar=photo(1)
-const cube=new T.BoxGeometry(),pole=new T.CylinderGeometry(1,1,1,10),point=new T.ConeGeometry(1,1,8),orb=new T.SphereGeometry(1,10,7)
+const cube=new T.BoxGeometry(),pole=new T.CylinderGeometry(1,1,1,10),point=new T.ConeGeometry(1,1,8),orb=new T.SphereGeometry(1,8,5)
 function shape(p,g,m,x,y,z,w,h,d){
  const o=mesh(p,g,m,x,y,z);o.scale.set(w,h,d);return o
 }
@@ -77,32 +77,92 @@ function pinnacle(p,x,y,z,h,r){
   cap(p,white,x+r*Math.cos(a),y+h*.42,z+r*Math.sin(a),r*.29,h*.15)
  }
  cap(p,marble,x,y+h*.625,z,r*1.03,h*.59)
- for(let j=0;j<6;j++)column(p,white,x,y+h*(.335+j*.098),z,r*(1.22-j*.18),.034*h)
+ for(let j=0;j<6;j++){
+  const t=.335+j*.098
+  column(p,white,x,y+h*t,z,r*(1.12-j*.17),.016*h)
+  if(h>7)for(let k=0;k<4;k++){
+   const a=k*pi/2,reach=r*(1.08-j*.17)
+   cap(p,white,x+reach*Math.sin(a),y+h*(t+.014),z+reach*Math.cos(a),r*.155,.046*h)
+  }
+ }
  column(p,white,x,y+.94*h,z,r*.13,.13*h)
  shape(p,orb,white,x,y+h,z,r*.18,r*.23,r*.18)
 }
+// A pointed window with radiating lights, deep reveals and a sill.
+const circle=new T.TorusGeometry(1,.084,4,12)
+const glassLit=matte(0x1e313d,{roughness:.21,metalness:.28})
+const lancet=new T.Shape()
+lancet.moveTo(-.5,0);lancet.lineTo(-.5,.71)
+lancet.quadraticCurveTo(-.5,.9,0,1);lancet.quadraticCurveTo(.5,.9,.5,.71)
+lancet.lineTo(.5,0);lancet.closePath()
+const lightShape=new T.ShapeGeometry(lancet,8)
 function tracery(p,x,y,z,w,h){
- block(p,shadow,x,y,z,w,h,.25)
- for(let k=-2;k<=2;k++)block(p,marble,x+w*k/5,y,z+.2,.14,h,.2)
- for(let k=-1;k<=1;k++)block(p,rose,x,y+k*h*.27,z+.21,w,.12,.19)
+ const frame=group(p,x,y-h/2,z)
+ frame.scale.set(w,h*1.17,w)
+ shape(frame,lightShape,glassLit,0,0,.022,1,1,1)
  for(const s of [-1,1]){
-  bar(p,white,[x+s*w/2,y+h/2,z+.2],[x,y+h*.69,z+.2],.29)
-  block(p,white,x+s*w/2,y,z+.2,.3,h,.4)
+  for(let k=0;k<2;k++){
+   const r=.5+k*.063
+   column(frame,k?marble:white,s*r,.355,.053,r*.065,.71)
+   let last=[s*r,.71,.053]
+   for(let j=1;j<=7;j++){
+    const t=j/7,next=[s*r*(1-t*t),.71+(.29+k*.02)*t*(1.31-.31*t),.053]
+    bar(frame,k?marble:white,last,next,.034);last=next
+   }
+  }
  }
+ for(let k=-2;k<=2;k++)block(frame,marble,k/6,.328,.04,.021,.656,.049)
+ for(let j=0;j<4;j++)block(frame,rose,0,.136*(j+1),.035,1,.005,.03)
+ for(const [u,v,r] of [[0,.815,.175],[-.29,.715,.137],[.29,.715,.137]]){
+  shape(frame,circle,white,u,v,.052,r,r*w/(h*1.17),r)
+  for(let k=0;k<4;k++){
+   const t=k*pi/2
+   shape(frame,circle,marble,u+.55*r*Math.sin(t),v+.55*r*Math.cos(t)*w/(h*1.17),.053,r*.44,r*.44*w/(h*1.17),r*.44)
+  }
+ }
+ for(let j=-2;j<=2;j++)cap(frame,marble,j/6,.663,.06,.035,.086)
+ block(frame,marble,0,-.013,.045,1.3,.03,.19)
+}
+const door=matte(0x302c22,{metalness:.58,roughness:.46})
+const reliefBronze=matte(0x655339,{metalness:.72,roughness:.49})
+function portal(x,w,h){
+ const p=group(outside,x,0,.08)
+ block(p,door,0,h/2,0,w,h,.14)
+ for(let s of [-1,1]){
+  block(p,marble,s*(w/2+.24),h/2,.12,.43,h,.52)
+  column(p,white,s*(w/2+.52),h/2,.4,.127,h)
+  block(p,rose,s*(w/2+.24),h,.18,.86,.37,.69)
+  bar(p,marble,[s*(w*.5+.63),h+.22,.31],[0,h+1,.31],.23)
+  for(let j=0;j<2;j++)for(let k=0;k<6;k++){
+   const dx=s*w*(j+.5)/4,dy=(k+.5)*h/6
+   block(p,reliefBronze,dx,dy,.084,w*.223,h*.145,.047)
+   block(p,door,dx,dy,.107,w*.191,h*.123,.045)
+   shape(p,orb,reliefBronze,dx,dy,.134,w*.055,h*.045,.068)
+  }
+ }
+ block(p,marble,0,h,.18,w+1,.23,.69)
 }
 // Perspective registration of the portal photograph on five recessed bays.
 function front(){
  for(let n=-2;n<=2;n++){
   const x=n*13.4,h=[39,29,21][Math.abs(n)]
+  portal(x,n===0?5.5:4,n===0?6.3:4.7)
   const geo=new T.PlaneGeometry(13.4,h,48,100)
   const pos=geo.attributes.position,uv=geo.attributes.uv
   for(let i=0;i<pos.count;i++){
    const dx=pos.getX(i),y=pos.getY(i)+h/2
    const den=1+.011*y
-   uv.setXY(i,.5+(x+dx)*11.15/760/den,1-(508-y*13.2/den)/511)
+   uv.setXY(i,.5+(x+dx)*11.15/760/den,1-(508-Math.max(0,y-3.1)*13.2/den*1.08)/511)
    pos.setZ(i,-Math.max(0,1-Math.abs(dx)/3.6)*.8)
   }
   mesh(outside,geo,face,x,h/2,.01)
+  for(const level of [h-.22,h+.26]){
+   block(outside,marble,x,level,.12,11.3,.24,.63)
+  }
+  for(let k=-5;k<=5;k++){
+   block(outside,white,x+k,h-.58,.16,.28,.61,.57)
+   cap(outside,marble,x+k,h+.74,.16,.21,.97)
+  }
   block(outside,marble,x,h/2,-1.85,13.4,h,2)
   for(let j=-5;j<=5;j++){
    const rise=(6-Math.abs(j))*(n===0?.85:.58)
@@ -115,7 +175,14 @@ function front(){
   block(outside,rose,x,h/2,.1,2.5,h,2.1)
   for(let j=-1;j<=1;j++){
    column(outside,marble,x+j*.9,h/2,1.26,.29,h)
-   pinnacle(outside,x+j*1.12,h,.1,j===0?13:10,.66)
+   pinnacle(outside,x+j*1.18,h,.1,(i===1?j===0:j!==0)?13:7,.66)
+  }
+  for(const sign of [-1,1]){
+   column(outside,white,x+sign*1.59,h/2,.67,.19,h)
+   for(let y=5;y<h-2;y+=5){
+    cap(outside,white,x+sign*1.59,y,.8,.42,1.65)
+    block(outside,marble,x+sign*1.59,y-.91,.73,.77,.24,.94)
+   }
   }
   for(let k=1;k<h;k+=4.2){
    block(outside,white,x,k,1.2,2.7,.3,.85)
@@ -135,7 +202,20 @@ for(const s of [-1,1]){
  const flank=group(outside);flank.rotation.y=s*pi/2
  for(let j=0;j<14;j++){
   const z=-4-j*10
-  tracery(flank,-s*z,10,33.6,5.6,14)
+  // Place windows between the piers, including the clerestory.
+  const bay=-s*(z-5)
+  if(j<13&&(j<8||j>10))tracery(flank,bay,10.1,33.55,5.4,14.4)
+  for(let tier=1;tier<=2;tier++)tracery(flank,bay,17.4+tier*8,33.55-13.4*tier,4.35,5)
+  for(const h of [.4,1.1,2.1,20.1,21]){
+   block(flank,white,bay,h,33.56,10,.23,.66)
+  }
+  for(const d of [-1,1])column(flank,white,-s*z+d*.78,10.5,34.34,.235,21)
+  for(const y of [2.4,7.3,12.2,17.1]){
+   block(flank,white,-s*z,y,34.34,2.18,.27,1)
+   column(flank,marble,-s*z,y+1.3,34.49,.34,2.18)
+   shape(flank,orb,white,-s*z,y+2.55,34.49,.27,.34,.27)
+   cap(flank,marble,-s*z,y+3.46,34.49,.84,1.4)
+  }
   for(let k=0;k<3;k++){
    const x=s*(33.5-k*13.4),h=22+8*k
    block(outside,rose,x,h/2,z,1.9,h,1.65)
@@ -149,6 +229,18 @@ for(const s of [-1,1]){
  }
  block(outside,marble,s*39,15,-97,12,30,26)
  for(let j=0;j<3;j++)tracery(flank,s*(89+j*8),13,45.1,5,20)
+ for(const dir of [-1,1]){
+  const end=group(outside,s*39,0,-97+dir*13.05)
+  if(dir<0)end.rotation.y=pi
+  tracery(end,0,13,.08,6.6,20)
+  for(const y of [1,2,27,29.8])block(end,white,0,y,0,12.2,.35,.64)
+  for(const x of [-5,5]){
+   block(end,rose,x,15,.08,1.23,30,1.47)
+   pinnacle(end,x,30,0,11,.83)
+   column(end,white,x,15,.84,.29,30)
+  }
+  for(let j=-4;j<=4;j++)pinnacle(end,j,30,0,5-Math.abs(j)*.67,.37)
+ }
 }
 for(let j=0;j<8;j++){
  const a=j*pi/4
@@ -160,13 +252,54 @@ pinnacle(outside,0,53,-96,51,4)
 cap(outside,gilt,0,105,-96,.85,3.8)
 shape(outside,orb,gilt,0,107,-96,.39,.45,.39)
 for(let k=0;k<7;k++)block(outside,marble,0,-.17*k-.1,2,78+k,.23,5+k*1.3)
-for(let i=-22;i<=22;i++)for(let j=0;j<36;j++)block(outside,(i+j)%3===0?rose:marble,i*5,-1.29,j*5,4.98,.25,4.98)
+const paving=matte(0x999e9e)
+block(outside,paving,0,-1.31,20,182,.24,369)
+for(let i=-8;i<=8;i++){
+ block(outside,marble,i*8,-1.18,77,.36,.025,146)
+ block(outside,marble,0,-1.18,75+8*i,130,.025,.36)
+}
+for(const side of [-1,1])for(let j=0;j<4;j++){
+ const x=side*34,z=12+j*23
+ column(outside,iron,x,3,z,.093,8.35)
+ column(outside,iron,x,-.36,z,.24,1.65)
+ for(let n=0;n<6;n++){
+  const dx=1.13*Math.cos(n*pi/3),dz=1.13*Math.sin(n*pi/3)
+  bar(outside,iron,[x,6.6,z],[x+dx*.74,7.37,z+dz*.74],.068)
+  bar(outside,iron,[x+dx*.74,7.37,z+dz*.74],[x+dx,7.13,z+dz],.068)
+  shape(outside,orb,white,x+dx,6.78,z+dz,.26,.33,.26)
+  cap(outside,iron,x+dx,7.11,z+dz,.27,.25)
+ }
+ {
+  const dx=0
+  bar(outside,iron,[x,5.7,z],[x+dx,6.58,z],.086)
+  shape(outside,orb,white,x+dx,6.86,z,.24,.36,.24)
+  cap(outside,iron,x+dx,7.24,z,.26,.23)
+ }
+}
+// Recessed porticoes along both sides of the piazza.
+const archCut=new T.Shape()
+archCut.moveTo(-4,0);archCut.lineTo(-3.23,0)
+archCut.absarc(0,0,3.23,pi,0,true)
+archCut.lineTo(4,0);archCut.lineTo(4,3.8);archCut.lineTo(-4,3.8);archCut.closePath()
+const arcade=new T.ExtrudeGeometry(archCut,{depth:1.04,bevelEnabled:false,curveSegments:12})
 for(const s of [-1,1])for(let j=0;j<16;j++){
- const z=8*j+14
- block(outside,rose,s*67,11,z,10,24,8)
- for(let k=0;k<3;k++)block(outside,marble,s*61.5,k*7+6,z,2,.8,8)
- for(let k=0;k<2;k++)for(let i=0;i<2;i++)block(outside,shadow,s*61.8,10+k*6,z+i*4-2,.4,4,2.4)
- column(outside,white,s*60.8,2.5,z,.72,7)
+ const bay=group(outside,s*61,0,8*j+14);bay.rotation.y=-s*pi/2
+ block(bay,rose,0,14.9,-6,8,15.8,11)
+ block(bay,dark,0,3,-7,8,9,7)
+ mesh(bay,arcade,marble,0,3.47,-.74)
+ block(bay,marble,-3.99,1.08,-.24,1.54,4.78,1.19)
+ for(const h of [-.8,3.4])block(bay,white,-3.99,h,-.2,1.96,.5,1.6)
+ for(const h of [7.28,13.7,20.2,22.9])block(bay,marble,0,h,-.32,8,.44,1.28)
+ for(let k=0;k<2;k++)for(const x of [-2,2]){
+  const y=10.4+k*6.4
+  block(bay,shadow,x,y,-.4,2.1,3.93,.29)
+  block(bay,rose,x,y,-.18,.09,3.93,.15)
+  block(bay,white,x,y-2,-.12,2.66,.25,.81)
+  for(const sign of [-1,1]){
+   column(bay,marble,x+sign*1.16,y,-.17,.145,4.1)
+   bar(bay,white,[x+sign*1.43,y+2,-.06],[x,y+2.55,-.06],.24)
+  }
+ }
 }
 // Perforated gables connect the steeply stepped roofline.
 for(let i=-2;i<=2;i++){
@@ -303,6 +436,7 @@ const patina=bronze.clone();patina.color.setHex(0x71a29a);patina.metalness=.53;p
 const rim=matte(0x7d9684,{metalness:.56}),frame=matte(0xaba595,{metalness:.26})
 const specs=[['Santa Maria',2.12,206,1582],['Ambrogio',1.76,246.94,1577],['Barnaba',1.28,309,1515],['Terrace',.4,987.77,null]]
 function chamber(p,items){
+ if(p!==terrace){
  for(const s of [-1,1]){
   block(p,stone,s*3.1,1,0,.3,7,6)
   for(let j=-2;j<3;j++)block(p,frame,s*2.7,1.55,j,.15,5.6,.13)
@@ -316,16 +450,56 @@ function chamber(p,items){
  }
  for(let j=0;j<10;j++)block(p,frame,0,j*.48-1,-2.55,6,.085,.23)
  block(p,pane,0,1,-3,6,6,.18)
+ add(p,new T.PointLight(0xffedd8,17,7),.9,.45,1.45)
  add(p,new T.PointLight(0xffe6c6,15,8),-1,2,2)
+ }else{
+  // Open terrace mount. Both feet are behind the clapper's swing plane.
+  block(p,marble,0,-.12,0,12,.24,10)
+  block(p,marble,0,.49,-2,10,.98,.44)
+  for(let k=-5;k<=5;k++){
+   column(p,marble,k*.85,1.22,-2,.11,.5)
+   if(k%2!==0)pinnacle(p,k*.85,1.48,-2,2.4,.22)
+  }
+  block(p,white,0,1.48,-2,10,.09,.38)
+  for(let k=-6;k<=6;k++){
+   block(p,rose,k*2.7,-1.7,-9-Math.cos(k)*2,2.55,5.25+.6*Math.sin(k),3)
+   block(p,clay,k*2.7,.98+.3*Math.sin(k),-9-Math.cos(k)*2,2.7,.12,3.2)
+  }
+  for(const s of [-1,1]){
+   const x=s*.375
+   block(p,marble,s*.59,1.48,-.17,.29,3.2,.51)
+   for(let k=0;k<7;k++)block(p,rose,s*.59,k*.44,-.17,.303,.019,.525)
+   block(p,frame,x,.98,-.085,.065,1.96,.08)
+   block(p,iron,x,.035,-.085,.21,.07,.29)
+   bar(p,iron,[x,1.56,-.085],[x,1.88,.15],.044)
+   block(p,frame,x,1.9,.015,.082,.08,.37)
+   for(let j=0;j<2;j++)ball(p,gilt,x,1.88+j*.045,.204,.014)
+  }
+  block(p,frame,0,1.925,0,.86,.069,.144)
+  for(const x of [-.35,-.18,0,.18,.35])column(p,iron,x,1.5,-.51,.007,3)
+  for(let k=0;k<7;k++)block(p,iron,0,.5+k*.31,-.51,1.17,.014,.017)
+  const wire=new T.CatmullRomCurve3([[-.53,2.24,0],[-.314,1.99,.16],[-.27,1.58,.16],[-.31,1.38,.14],[-.46,1.13,.14]].map(a=>new V(...a)))
+  mesh(p,new T.TubeGeometry(wire,32,.006,8,false),matte(0x184831))
+  for(const s of [-1,1]){
+   block(p,iron,s*.095,1.903,0,.023,.085,.153)
+   cyl(p,iron,s*.095,1.951,0,.024,.027,6)
+  }
+ }
  for(const i of items){
   const [name,d,hz,year]=specs[i],x=[0,-1.18,1.14,0][i],y=i===3?1.79:2.78
+  if(i!==3){
   for(let s of [-1,1]){
-   block(p,frame,x+s*.53*d,1.22,0,.105,4.95,.16)
-   block(p,frame,x+s*.53*d,3.16,0,.17,.26,4.6)
+   block(p,frame,x+s*(.5*d+.12),1.22,0,.105,4.95,.16)
+   block(p,frame,x+s*(.5*d+.12),3.16,0,.17,.26,4.6)
   }
-  block(p,frame,x,3,0,d*1.22,.25,.36)
+  block(p,frame,x,3,0,d+.45,.25,.36)
+  }
   const body=group(p,x,y,0);body.scale.setScalar(d)
   const profile=[[0,0],[.15,-.008],[.226,-.038],[.25,-.089],[.258,-.17],[.275,-.33],[.303,-.51],[.341,-.641],[.4,-.746],[.5,-.83],[.5,-.862],[.464,-.86],[.401,-.813],[.337,-.735],[.28,-.61],[.233,-.4],[.201,-.16],[.159,-.095],[0,-.077]]
+  if(i===3){
+   body.scale.y*=1.24
+   body.position.y-=.01
+  }
   const shell=mesh(body,new T.LatheGeometry(profile.reverse().map(a=>new T.Vector2(...a)),96),patina)
   shell.userData.id=i;picks.push(shell)
   for(const [h,r] of [[.09,.25],[.113,.254],[.25,.266],[.27,.269],[.65,.35],[.666,.357],[.748,.4],[.844,.5]])hoop(body,rim,0,-h,0,r,.005).rotation.x=pi/2
@@ -339,13 +513,12 @@ function chamber(p,items){
   cyl(tongue,iron,0,-.47,0,.019,.9)
   ball(tongue,iron,0,-.69,0,.071)
   cyl(tongue,iron,0,-.92,0,.035,.075)
-  const cable=bar(p,iron,[x,y-d,0],[x-1.6,-1.25,0],.017)
+  const cable=bar(p,iron,[x,y-d,0],[x-1.6,-1.25,0],i===3?.005:.017)
   bells.push({name,hz,year,tongue,cable,x,y,d,t:0,side:1})
  }
 }
 chamber(south,[0]);chamber(east,[1,2]);chamber(terrace,[3])
-block(terrace,frame,0,2.38,0,.1,1.16,.11)
-block(terrace,iron,0,1.84,0,.49,.068,.12)
+block(terrace,iron,0,1.864,0,.27,.04,.13)
 bells[3].tongue.parent.children[0].material=bronze
 
 function milanAudio(ctx){
@@ -362,34 +535,44 @@ function milanAudio(ctx){
   }
  }
  space.normalize=false;space.buffer=tail
- const samples=(typeof lagardeStrikes==='undefined'?[]:lagardeStrikes).map(str=>{
-  const data=atob(str),buf=ctx.createBuffer(1,data.length/2,22050),s=buf.getChannelData(0)
-  for(let j=0;j<s.length;j++)s[j]=((data.charCodeAt(2*j)+256*data.charCodeAt(2*j+1))<<16>>16)/32768
-  return buf
- })
+ // Individual modeled castings. Only the nominal notes are documented.
+ // Ratios, mode splitting and decay times are estimates.
+ const voices=[
+  [[.492,1,1.176,1.473,1.997,2.573,2.973,3.86,4.14,5.25,6.41,7.88,9.12],.41,1.18,1],
+  [[.505,1,1.204,1.508,2.012,2.665,3.052,3.97,4.27,5.49,6.78,8.16,9.57],.66,.97,.94],
+  [[.498,1,1.187,1.485,2.007,2.619,3.015,3.91,4.21,5.38,6.58,8.04,9.39],.87,.82,.86],
+  [[.51,1,1.21,1.51,2.02,2.71,3.06,4.03,4.4,5.47,6.8,8.1,9.5],1.2,.36,.53]
+ ]
+ const tap=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.05),ctx.sampleRate)
+ const noise=tap.getChannelData(0)
+ for(let j=0;j<noise.length;j++)noise[j]=(Math.random()*2-1)*Math.exp(-j/(ctx.sampleRate*.005))
  return {strike(i){
-  const hz=specs[i][2],t=ctx.currentTime,panNode=ctx.createStereoPanner()
+  const hz=specs[i][2],t=ctx.currentTime+.006,panNode=ctx.createStereoPanner()
   panNode.pan.value=[0,-.32,.32,0][i]
   const filter=ctx.createBiquadFilter()
   filter.frequency.value=[1950,3800,2900,1460,1280,7900,7900,6400][view]
   wet.gain.setTargetAtTime([.014,.016,.009,.038,.041,.008,.008,.015][view],t,.15)
   filter.connect(panNode);panNode.connect(master);panNode.connect(space)
-  if(samples.length){
-   const src=ctx.createBufferSource(),g=ctx.createGain()
-   src.buffer=samples[[2,0,1,1][i]]
-   src.playbackRate.value=hz/[389.8,438.2,519.2,519.2][i]
-   g.gain.value=.3
-   src.connect(g).connect(filter);src.start()
-  }
-  for(const [ratio,amp,life] of [[.5,.061,18],[1,.062,13],[1.191,.031,11],[1.496,.014,7],[2.003,.045,7],[2.62,.017,4],[2.99,.013,3],[4.12,.011,2],[5.3,.01,1.3]]){
-   for(const delta of [0,.57]){
-    const osc=ctx.createOscillator(),gain=ctx.createGain(),end=t+life*206/hz
-    osc.frequency.value=ratio*hz+delta*Math.sqrt(ratio)
-    gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(amp*(delta?.37:.8),t+.009)
-    gain.gain.exponentialRampToValueAtTime(.00001,end)
+  const [modes,split,decay,level]=voices[i]
+  const src=ctx.createBufferSource(),impact=ctx.createGain(),contact=ctx.createBiquadFilter()
+  src.buffer=tap;contact.frequency.value=hz*8;impact.gain.value=.27*level
+  src.connect(contact).connect(impact).connect(filter);src.start(t)
+  const amplitudes=[.118,.099,.063,.029,.103,.046,.039,.017,.024,.021,.015,.013,.008]
+  const seconds=[20,15,12,8,7.8,4.1,3.4,2.7,1.8,1.2,.69,.36,.18]
+  modes.forEach((ratio,k)=>{
+   const attack=t+(k<2?.023:k<5?.007:.0015)
+   const end=t+seconds[k]*decay
+   for(const side of [-1,1]){
+    const osc=ctx.createOscillator(),gain=ctx.createGain()
+    const offset=side*split*.5*Math.sqrt(ratio)*(1+.23*Math.cos(k*5+i))
+    osc.frequency.value=ratio*hz+offset
+    const peak=level*amplitudes[k]*(side<0?.69:.36)
+    gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(peak,attack)
+    gain.gain.exponentialRampToValueAtTime(peak*.001,end)
+    gain.gain.linearRampToValueAtTime(0,end+.01)
     osc.connect(gain).connect(filter);osc.start(t);osc.stop(end+.02)
    }
-  }
+  })
  }}
 }
 function toll(i){
@@ -412,7 +595,16 @@ function play(id){
  $(id).setAttribute('aria-pressed','true')
  $(id).textContent=id==='auto'?'Stop auto':'Stop coronation'
  if(id==='coronation'){
-  for(let j=0;j<6;j++)for(let i=0;i<3;i++)program.push([j*4+i*.94,2-i])
+  // A ceremonial interpretation for the three fixed tiburio bells.
+  // Allow the heavier clappers more time, then breathe after Santa Maria.
+  let at=0
+  for(let round=0;round<6;round++){
+   for(const i of [2,1,0]){
+    program.push([at,i])
+    at+=pi*Math.sqrt(.69*specs[i][1]/9.81)
+   }
+   at+=.56
+  }
  }else{
   for(let i=0;i<3;i++)for(let j=0;j<18;j++)program.push([i*4.8+j*[3.74,3.21,2.77][i],i])
   program.sort((a,b)=>a[0]-b[0])
@@ -431,27 +623,135 @@ const settings=[
  [0,1.72,0,2.64,.24,-.46,58,.93],
  [-.14,1.83,0,2.9,0,-.32,64,1.36],
  [0,1.56,0,.92,.13,-.23,47,.62]]
-// Vary the marble grain across each course.
-const masonry=document.createElement('canvas');masonry.width=masonry.height=512
-const mg=masonry.getContext('2d')
-for(let i=0;i<16;i++)for(let j=-1;j<8;j++){
- const shade=202+Math.round(Math.random()*42)
- mg.fillStyle='rgb('+shade+','+(shade-5)+','+(shade-4)+')'
- mg.fillRect(j*64+(i%2)*32,i*32,63.5,31.5)
+// Course heights are in metres. Project in world space so instanced
+// piers, walls and sills share the same scale regardless of box size.
+function dressedStone(){
+ const n=512,albedo=new Uint8Array(n*n*4),normal=albedo.slice(),pack=albedo.slice(),height=new Float32Array(n*n)
+ let seed=6841
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ const tones=Array.from({length:128},()=>random())
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const p=j*n+i,row=j>>5,x=(i+32*(row%2))%n,variation=tones[row*8+(x>>6)]
+  const edge=Math.min(x%64,63-x%64,j%32,31-j%32)
+  const vein=Math.sin(.0736*i+.0982*j+1.6*Math.sin(i*.06136)+Math.sin(.0859*j))
+  const grain=random()-.5,mortar=edge===0?.56:edge===1?.86:1
+  const shade=(184+46*variation+grain*21+vein*9-19*Math.pow(Math.abs(vein),22))*mortar
+  height[p]=mortar*.32+grain*.022+vein*.022
+  albedo.set([shade,shade*(.96+.04*variation),shade*.962,255],4*p)
+  pack.set([255,175+55*(1-variation)+grain*29,0,255],4*p)
+ }
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const p=j*n+i,dx=height[j*n+(i+n-1)%n]-height[j*n+(i+1)%n],dy=height[(j+n-1)%n*n+i]-height[(j+1)%n*n+i]
+  const k=127/Math.hypot(dx,dy,.4)
+  normal.set([128+dx*k,128+dy*k,128+.4*k,255],4*p)
+ }
+ return [albedo,normal,pack].map((data,index)=>{
+  const t=new T.DataTexture(data,n,n)
+  if(!index)t.colorSpace=T.SRGBColorSpace
+  t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter
+  t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true
+  return t
+ })
 }
-const courses=new T.CanvasTexture(masonry)
-courses.colorSpace=T.SRGBColorSpace;courses.wrapS=courses.wrapT=T.RepeatWrapping
-for(const m of [marble,pier,trim,white])m.map=courses
+const [stoneColor,stoneNormal,stoneRough]=dressedStone()
+for(const m of [marble,rose,white,paving,pier,trim,tile,black,vault]){
+ m.map=stoneColor;m.normalMap=stoneNormal;m.roughnessMap=stoneRough
+ m.normalScale.setScalar(m===tile?.21:.7)
+ m.roughness=m===tile||m===black?.37:.89
+ m.onBeforeCompile=shader=>{
+  shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
+  #include <uv_vertex>
+  vec4 stonePosition=vec4(position,1.);
+  vec3 axis=normal;
+  #ifdef USE_INSTANCING
+   stonePosition=instanceMatrix*stonePosition;
+   axis=mat3(instanceMatrix)*normal;
+  #endif
+  vec3 coord=(modelMatrix*stonePosition).xyz;
+  axis=abs(mat3(modelMatrix)*axis);
+  vec2 surface=axis.y>max(axis.x,axis.z)?coord.xz:(axis.x>axis.z?coord.zy:coord.xy);
+  vMapUv=surface*.114;
+  vNormalMapUv=vMapUv;
+  vRoughnessMapUv=vMapUv;`)
+ }
+}
+for(const m of [frame,rim,door,reliefBronze,gilt,glassLit]){
+ m.normalMap=iron.normalMap;m.roughnessMap=iron.roughnessMap;m.normalScale.setScalar(.38)
+}
+frame.color.setHex(0xb6ac98)
+patina.color.setHex(0xb5cfc2);patina.roughness=.91;patina.metalness=.45
+// Lift weathered limestone in linear light while preserving the recesses.
+face.emissive.setHex(0x606465)
+face.onBeforeCompile=shader=>{
+ shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+ #include <map_fragment>
+ float lightness=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+ float stone=smoothstep(.005,.095,lightness);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.96,.79)*pow(vec3(lightness),vec3(.66))*1.47,stone);`)
+}
+face.normalMap=stoneNormal;face.normalScale.setScalar(.27);face.roughnessMap=stoneRough
+const probes=new Map()
+function lighting(room){
+ // Capture the stationary space once, excluding the moving hardware
+ // and the bell itself. PMREM filters the cube for each roughness level.
+ if(room===outside||!renderer.capabilities.isWebGL2||!renderer.extensions.has('EXT_color_buffer_float'))return env
+ if(probes.has(room))return probes.get(room).texture
+ const capture=new T.WebGLCubeRenderTarget(64,{type:T.HalfFloatType})
+ const eye=new T.CubeCamera(.08,room===inside?125:18,capture)
+ eye.position.set(0,room===inside?3:1.55,room===inside?-41:0)
+ const hidden=[]
+ for(const b of bells)if(b.tongue.parent.parent===room)hidden.push(b.tongue.parent,b.cable)
+ hidden.forEach(o=>o.visible=false)
+ const old=scene.background
+ scene.environment=env
+ scene.background=room===terrace?env:new T.Color(0x322d27)
+ const shadowState=renderer.shadowMap.enabled
+ renderer.shadowMap.enabled=false
+ eye.update(renderer,scene)
+ renderer.shadowMap.enabled=shadowState
+ const pmrem=new T.PMREMGenerator(renderer)
+ const filtered=pmrem.fromCubemap(capture.texture)
+ pmrem.dispose();capture.dispose()
+ hidden.forEach(o=>o.visible=true)
+ scene.background=old
+ probes.set(room,filtered)
+ return filtered.texture
+}
 const skyCanvas=document.createElement('canvas')
-skyCanvas.width=4;skyCanvas.height=512
+skyCanvas.width=1024;skyCanvas.height=512
 const skyCtx=skyCanvas.getContext('2d'),gradient=skyCtx.createLinearGradient(0,0,0,512)
-gradient.addColorStop(0,'#487fb5');gradient.addColorStop(.64,'#dfecf0');gradient.addColorStop(1,'#eedfce')
-skyCtx.fillStyle=gradient;skyCtx.fillRect(0,0,4,512)
+gradient.addColorStop(0,'#237dd0');gradient.addColorStop(.62,'#d7e9ef');gradient.addColorStop(1,'#eedfce')
+skyCtx.fillStyle=gradient;skyCtx.fillRect(0,0,1024,512)
+let cloudSeed=808
+const cloudRandom=()=>((cloudSeed=Math.imul(cloudSeed,1664525)+1013904223>>>0)/4294967296)
+// Layer coherent noise once at startup for a broken high cloud bank.
+const clouds=document.createElement('canvas')
+clouds.width=1024;clouds.height=512
+const layer=clouds.getContext('2d')
+for(let n=6;n<=384;n*=2){
+ const field=document.createElement('canvas')
+ field.width=n;field.height=n
+ const g=field.getContext('2d'),im=g.createImageData(n,n)
+ for(let i=0;i<im.data.length;i+=4){
+  im.data[i]=im.data[i+1]=im.data[i+2]=255*cloudRandom()
+  im.data[i+3]=255
+ }
+ g.putImageData(im,0,0)
+ layer.globalAlpha=n===6?1:.42*Math.pow(12/n,.44)
+ layer.drawImage(field,0,0,1024,512)
+}
+const pixels=layer.getImageData(0,0,1024,512)
+for(let i=0;i<pixels.data.length;i+=4){
+ const t=T.MathUtils.smoothstep(pixels.data[i],133,202)
+ pixels.data[i+3]=t*129
+ pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=255
+}
+layer.putImageData(pixels,0,0);skyCtx.drawImage(clouds,0,0)
 const haze=new T.CanvasTexture(skyCanvas)
 const skyBand=skyCanvas.cloneNode()
 const sk=skyBand.getContext('2d'),fade=sk.createLinearGradient(0,0,0,512)
 fade.addColorStop(0,'#6895bf');fade.addColorStop(.24,'#d8d8d1');fade.addColorStop(1,'#d8d8d1')
-sk.fillStyle=fade;sk.fillRect(0,0,4,512)
+sk.fillStyle=fade;sk.fillRect(0,0,1024,512)
 haze.image=skyBand;haze.colorSpace=T.SRGBColorSpace;haze.needsUpdate=true
 const cielo=new T.CanvasTexture(skyCanvas);cielo.colorSpace=T.SRGBColorSpace
 function reset(){
@@ -459,11 +759,11 @@ function reset(){
  for(const room of [outside,inside,south,east,terrace])room.visible=rooms[view]===room
  bells[3].button.hidden=view!==7
  const ext=outside.visible
- scene.background=view===2?haze:ext?cielo:new T.Color(0x1c1514)
+ scene.background=view===2?haze:ext||view===7?cielo:new T.Color(0x1c1514)
  scene.fog=ext?new T.Fog(0xd8d8d1,view===2?150:186,view===2?340:435):inside.visible?new T.FogExp2(0x3e3029,.008):null
- sun.intensity=ext?2.35:0;renderer.shadowMap.needsUpdate=true
- ambient.intensity=ext?1.19:inside.visible?.43:.74
- scene.environment=ext||inside.visible?null:env
+ sun.intensity=ext?3.5:view===7?2.5:0;renderer.shadowMap.needsUpdate=true
+ ambient.intensity=ext?.69:inside.visible?.56:.91
+ scene.environment=lighting(rooms[view])
  $('hint').textContent=view>=5?'Tap the bronze to strike · Drag to look around':'Tap a bell below · Drag to look around'
  dirty=true
 }
@@ -482,7 +782,7 @@ function place(){
  camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld()
 }
 function size(){
- renderer.setPixelRatio(Math.min(1.75,devicePixelRatio))
+ renderer.setPixelRatio(Math.min(1.75,devicePixelRatio,Math.sqrt(1800000/(innerWidth*innerHeight))))
  renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;dirty=true
 }
 $('home').onclick=reset;$('view').onchange=reset
@@ -509,10 +809,16 @@ canvas.onpointerup=e=>{
 }
 canvas.onlostpointercapture=canvas.onpointercancel=()=>drag=null
 canvas.onwheel=e=>{zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.48,1.28);dirty=true}
+const dynamic=new Set()
+for(const b of bells){
+ b.tongue.traverse(o=>{if(o.isMesh)dynamic.add(o)})
+ dynamic.add(b.cable)
+}
+const drawMilan=buildPipeline({dynamic,cut:()=>view,radius:()=>view<3?2.9:view<5?.67:view===7?.055:.25})
 const clock=new T.Clock()
 function renderMilan(){
  requestAnimationFrame(renderMilan)
- const dt=Math.min(.14,clock.getDelta())
+ const dt=Math.min(.5,clock.getDelta())
  time+=dt
  while(program.length&&time>=program[0][0])toll(program.shift()[1])
  for(const [i,b] of bells.entries()){
@@ -524,15 +830,25 @@ function renderMilan(){
    const f=b.t>.57?1-Math.cos((.88-b.t)/.31*pi/2):Math.pow(b.t/.57,2)*Math.cos((.57-b.t)*8)
    b.tongue.rotation.z=b.side*.38*f
    b.button.classList.toggle('active',b.t>0)
-   dirty=true
+   if(b.tongue.parent.parent===rooms[view])dirty=true
   }
-  const pos=b.tongue.localToWorld(new V(0,-.92,0)),end=new V(b.x-1.6,-1.25,0)
+  const pos=b.tongue.localToWorld(new V(0,-.92,0)),end=i===3?new V(-.44,1.16,.09):new V(b.x-1.6,-1.25,0)
   b.cable.position.copy(pos).lerp(end,.5);b.cable.scale.y=pos.distanceTo(end)
   b.cable.quaternion.setFromUnitVectors(new V(0,1,0),end.sub(pos).normalize())
  }
  if(!program.length&&!bells.some(b=>b.t)&&($('auto').getAttribute('aria-pressed')==='true'||$('coronation').getAttribute('aria-pressed')==='true'))stop()
- if(!dirty&&time>2)return
- place();renderer.render(scene,camera);dirty=false
+ const changed=dirty||time<.4
+ if(changed){
+  place()
+  renderer.toneMappingExposure=[1.16,1.16,.98,1.39,1.28,1.23,1.23,1][view]
+ }
+ drawMilan(changed);dirty=false
 }
-oak.userData.ready=rock.userData.ready=()=>dirty=true
+for(const tex of [oak,rock]){
+ const bake=tex.userData.ready
+ tex.userData.ready=()=>{bake?.();dirty=true}
+}
+scene.traverse(o=>{
+ if(o.material?.isMeshStandardMaterial)o.material.envMapIntensity=o.material.metalness>.3?.74:.22
+})
 size();reset();renderMilan()

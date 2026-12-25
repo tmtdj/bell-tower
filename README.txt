@@ -40,6 +40,10 @@ WebGL2 with EXT_color_buffer_float enables the HDR pipeline, screen-space
 contact shading, reduced resolution light shafts, temporal resolve, bloom
 and velocity-based motion blur. Other contexts use the simpler forward
 renderer. Idle scenes stop redrawing after temporal accumulation.
+Milan and Lagarde share temporal filtering, ambient contact shading,
+bloom and camera and rigid-body motion blur. They reduce internal resolution
+under sustained load and recover full detail when the camera settles.
+Milan uses static room probes indoors. Reflections omit dynamic subjects.
 Rigid groups are batched by material. No physics or sound data is baked.
 
 The two custom hammer models use lower bearings and domed striking faces.
@@ -126,8 +130,11 @@ Auto and Coronation are original demonstrations, not historical performances.
 Principal bell diameters, names, dates, locations and nominal notes follow
 Federazione Campanari Ambrosiani, https://www.campanariambrosiani.org/duomo.php
 The terrace bell dimensions, support frames, architecture, piazza and city
-are artistic approximations. The sound combines retuned Lagarde strikes
-with modeled resonances and different reverberation for each viewpoint.
+are artistic approximations. Coronation plays Barnaba, Ambrogio and Santa
+Maria in six descending rounds, omitting the normally silent terrace bell.
+Their modeled strike tones are about 309, 247 and 206 Hz. The exact offsets
+from nominal pitch, split resonances, clapper timing and decay are estimates.
+Each casting has its own synthesized modes and the acoustic mix varies by view.
 It is not a recording of the Milan bells.
 
 Façade and chancel textures by Julian Lupyan, CC0 1.0, used on 3D surfaces.

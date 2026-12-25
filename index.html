@@ -52,10 +52,10 @@ body.milan h1{font-size:clamp(24px,6vw,46px)}
 <div id="hint">Hold the rope to pull · Drag the scene to orbit</div>
 <nav><button id="one">Hammer I</button><button id="two">Hammer II</button><button id="ring">Ring now</button><button id="stop">Brake</button></nav></main>
 <details id="credits" hidden><summary aria-label="Map attribution" title="Map attribution">ⓘ</summary><a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · Land Tirol</a></details>
-<script src="three.min.js"></script><script src="assets.js"></script><script src="bell-audio.js?v=11"></script><script src="light.js"></script><script src="surfaces.js?v=9"></script><script src="hammers.js?v=3"></script><script src="render.js?v=9"></script><script src="alpine.js"></script><script src="terrain.js?v=9"></script><script src="village.js?v=9"></script><script src="church.js?v=9"></script><script src="sanctuary.js?v=9"></script><script src="nave.js?v=9"></script><script src="ertingen.js?v=9"></script><script src="lauragais.js?v=11"></script><script src="common.js?v=15"></script><script>
+<script src="three.min.js"></script><script src="assets.js"></script><script src="bell-audio.js?v=11"></script><script src="light.js"></script><script src="surfaces.js?v=9"></script><script src="hammers.js?v=3"></script><script src="render.js?v=16"></script><script src="alpine.js"></script><script src="terrain.js?v=9"></script><script src="village.js?v=9"></script><script src="church.js?v=9"></script><script src="sanctuary.js?v=9"></script><script src="nave.js?v=9"></script><script src="ertingen.js?v=9"></script><script src="lauragais.js?v=11"></script><script src="common.js?v=15"></script><script>
 const entry=document.createElement('script')
-entry.src=milan?'milan.js?v=1':lagarde?'lagarde.js?v=14':'tower.js?v=13'
-if(lagarde||milan){
+entry.src=milan?'milan.js?v=16':lagarde?'lagarde.js?v=16':'tower.js?v=13'
+if(lagarde){
  const strikes=document.createElement('script')
  strikes.src='lagarde-strikes.js?v=1'
  strikes.onload=()=>document.body.appendChild(entry)

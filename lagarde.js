@@ -31,7 +31,7 @@ function grain(color,size,strength){
  }
  const map=new T.CanvasTexture(c);map.wrapS=map.wrapT=T.RepeatWrapping
  map.repeat.setScalar(size);map.colorSpace=T.SRGBColorSpace
- m.map=m.bumpMap=map;m.bumpScale=.043
+ m.map=m.roughnessMap=map;m.normalMap=iron.normalMap;m.normalScale.setScalar(.23)
  return m
 }
 const lime=grain(0xe4c28c,.58,1.25),tile=grain(0xa34b2c,1,.95),grass=grain(0x90904e,.15,1.7)
@@ -540,7 +540,7 @@ function reset(){
  target=new V(x,y,z);r=dist;yaw=angle;pitch=tilt;fov=lens;zoom=1;dirty=true
 }
 function size(){
- renderer.setPixelRatio(Math.min(1.7,devicePixelRatio))
+ renderer.setPixelRatio(Math.min(1.7,devicePixelRatio,Math.sqrt(1800000/(innerWidth*innerHeight))))
  renderer.setSize(innerWidth,innerHeight,false)
  camera.aspect=innerWidth/innerHeight;camera.far=620
  reset()
@@ -614,13 +614,19 @@ canvas.onpointerup=e=>{
 }
 canvas.onpointercancel=canvas.onlostpointercapture=()=>drag=null
 canvas.onwheel=e=>{zoom=clamp(zoom*Math.exp(.001*e.deltaY),.72,1.6);dirty=true}
+const dynamic=new Set()
+for(const b of bells){
+ for(const root of [b.pivot,...b.hammers.map(h=>h.arm)])root.traverse(o=>{if(o.isMesh)dynamic.add(o)})
+}
+const drawLagarde=buildPipeline({dynamic,cut:()=>$('view').value,radius:()=>+$('view').value===4?.91:.21})
 const clock=new T.Clock()
 function frame(){
  requestAnimationFrame(frame)
  let dt=Math.min(.14,clock.getDelta())
  const moving=autoTime!==null||peal.length>0||bells.some(b=>b.run||b.brake||b.hit>0||b.hammers.some(h=>h.t||h.pending))
  if(performance.now()>noticeUntil)$('hint').textContent='Tap a note to push · Tap again for speed'
- if(!moving&&!dirty&&flash===0&&clock.elapsedTime>3)return
+ if(!moving&&!dirty&&flash===0&&clock.elapsedTime>1){drawLagarde(false);return}
+ renderer.shadowMap.needsUpdate=moving||dirty
  dirty=false
  while(dt>0){
   const step=Math.min(dt,1/180)
@@ -634,7 +640,7 @@ function frame(){
  }
  for(const i of rotating)bells[i].button.classList.toggle('spinning',bells[i].run)
  flash=Math.max(0,flash-.052);sun.intensity=2.7+flash*9
- place();renderer.render(scene,camera)
+ place();drawLagarde(true)
 }
 foliage.userData.ready=()=>{dirty=true}
 const woodLoaded=oak.userData.ready

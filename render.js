@@ -75,7 +75,50 @@ function motionOutput(batch){
  }
  batch.material.needsUpdate=true
 }
-function buildPipeline(){
+// Static instances share a previous camera transform. Articulated parts
+// instead carry the previous world transform of their own rigid body.
+function installMotion(dynamic){
+ const prior={value:new T.Matrix4()},parts=[],done=new Set()
+ scene.updateMatrixWorld(true)
+ scene.traverse(o=>{
+  if(!o.isMesh)return
+  const moving=dynamic.has(o)
+  if(moving)o.material=o.material.clone()
+  const mat=o.material
+  if(done.has(mat))return
+  done.add(mat)
+  if(mat.isShaderMaterial){
+   mat.fragmentShader='layout(location=1) out vec4 motionDepth;\n'+mat.fragmentShader.replace('void main(){','void main(){motionDepth=vec4(0.);')
+   mat.needsUpdate=true
+   return
+  }
+  const prev=moving?{value:new T.Matrix4()}:prior
+  if(moving)parts.push([o,prev.value])
+  const setup=mat.onBeforeCompile,key=mat.customProgramCacheKey()
+  mat.customProgramCacheKey=()=>key+(moving?'rigid':'stationary')
+  mat.onBeforeCompile=function(shader,gl){
+   setup.call(this,shader,gl)
+   shader.uniforms.previousMVP=prev
+   shader.vertexShader='uniform mat4 previousMVP; varying vec4 prevClip; varying vec4 thisClip;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   #include <project_vertex>
+   vec4 localPoint=vec4(transformed,1.);
+   #ifdef USE_INSTANCING
+    localPoint=instanceMatrix*localPoint;
+   #endif
+   prevClip=previousMVP*${moving?'':'modelMatrix*'}localPoint;
+   thisClip=gl_Position;`)
+   shader.fragmentShader='layout(location=1) out vec4 motionDepth; varying vec4 prevClip; varying vec4 thisClip;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   #include <opaque_fragment>
+   motionDepth=vec4((thisClip.xy/thisClip.w-prevClip.xy/max(.01,prevClip.w))*.5,thisClip.w,prevClip.w);`)
+  }
+  mat.needsUpdate=true
+ })
+ return vp=>{
+  prior.value.copy(vp)
+  for(const [o,m] of parts)m.multiplyMatrices(vp,o.matrixWorld)
+ }
+}
+function buildPipeline(config=null){
  const advanced=renderer.capabilities.isWebGL2 && renderer.extensions.has('EXT_color_buffer_float')
  const size=new T.Vector2(),vp=new T.Matrix4()
  let ready=false,objects=[],width=0,height=0,frameID=0,still=0,last=0,old='',lastJitter=new T.Vector2()
@@ -118,7 +161,38 @@ function buildPipeline(){
    }
    gl_FragColor=vec4(vec3(sum*max(0.,t1-t0)/16.),1.);
  }`)
- const resolve=pass(`
+ const resolve=pass(config?`
+ void main(){
+  vec4 motion=texture2D(velTex,v);
+  float z=motion.z;
+  vec4 raw=texture2D(colorTex,v);
+  vec3 c=raw.rgb;
+  if(raw.a<.5)c=outdoors>.5?texture2D(skyTex,v).rgb:vec3(.012,.009,.007);
+  vec3 lo=c,hi=c;
+  for(int j=0;j<4;j++){
+   vec2 axis=j<2?vec2(1,0):vec2(0,1);
+   vec3 k=texture2D(colorTex,v+axis*px*(j%2==0?1.:-1.)).rgb;
+   lo=min(lo,k);hi=max(hi,k);
+  }
+  if(z>.01){
+   float radius=clamp(focus.x/z,px.y*3.,.063);
+   float occ=0.;
+   for(int i=0;i<6;i++){
+    float a=2.4*float(i)+phase;
+    vec2 off=vec2(cos(a)*px.x/px.y,sin(a))*radius*(float(i)+.65)/6.;
+    float l=texture2D(velTex,v-off).z,r=texture2D(velTex,v+off).z;
+    float dz=max(z-l,z-r)/focus.x;
+    float edge=max(0.,2.*z-l-r)/focus.x;
+    occ+=smoothstep(.025,.43,edge)*(1.-smoothstep(.6,2.4,dz));
+   }
+   c*=exp(-occ*.205);lo*=.52;
+  }
+  vec2 old=v-motion.xy+shift;
+  vec4 prev=texture2D(historyTex,old);
+  float blend=weight;
+  if(flash<.5&&(any(lessThan(old,vec2(0)))||any(greaterThan(old,vec2(1)))||abs(prev.a-motion.w)>max(.025,motion.w*.005)))blend=0.;
+  gl_FragColor=vec4(mix(c,mix(clamp(prev.rgb,lo-.012,hi+.012),prev.rgb,flash),blend),z);
+ }`:`
  vec3 valleyColor(vec2 uv){
   vec4 farPoint=worldRay*vec4(uv*2.-1.,1.,1.);
   vec3 ray=normalize(farPoint.xyz/farPoint.w-eye);
@@ -240,7 +314,7 @@ function buildPipeline(){
   c=max(c*.78,c+.19*(base.rgb-neighbors*.25));
   c+=texture2D(glowTex,v).rgb*.125;
   vec2 q=(v-.5)*1.6;
-  c*=1.-.32*dot(q,q);
+  c*=1.-${config?".17":".32"}*dot(q,q);
   float luminance=dot(c,vec3(.21,.72,.07));
   c=mix(c*vec3(.78,.89,1.07),c,smoothstep(.01,.29,luminance));
   c=mix(vec3(luminance),c,1.07);
@@ -249,7 +323,15 @@ function buildPipeline(){
   #include <colorspace_fragment>
  }`)
  const jitter=[[0,-.1667],[-.25,.1667],[.25,-.389],[-.375,-.056],[.125,.278],[-.125,-.278],[.375,.056],[-.4375,.389]]
- return function draw(){
+ let record
+ return function draw(changed=true){
+  if(config){
+   if(!advanced){if(changed)renderer.render(scene,camera);return}
+   if(!ready){record=installMotion(config.dynamic);ready=true}
+   if(draw.lastCut!==config.cut()){draw.lastCut=config.cut();frameID=0;changed=true}
+   still=changed?0:still+1
+   if(still>8)return
+  }else{
   if(!ready){
    if(!art.image||!relief.image||!oak.image||!rock.image||!sky.image||!valley.image||!foliage.image)return
    objects=batches()
@@ -261,7 +343,15 @@ function buildPipeline(){
   still=state===old?still+1:0;old=state
   if(still>9)return
   if(!advanced){renderer.render(scene,camera);return}
+  }
   renderer.getDrawingBufferSize(size)
+  if(config){
+   if(still>=2){draw.slow=0;draw.reduced=false}
+   else if(changed&&performance.now()-last>34&&last)draw.slow=(draw.slow||0)+1
+   else if(changed)draw.slow=0
+   if(draw.slow>=4)draw.reduced=true
+   if(draw.reduced)size.multiplyScalar(.72).floor()
+  }
   const w=size.x,h=size.y
   if(width!==w||height!==h){
    width=w;height=h;frameID=0
@@ -273,18 +363,30 @@ function buildPipeline(){
   }
   const now=performance.now(),dt=(now-last)/1000;last=now
   const j=jitter[frameID%8],x=j[0]/w,y=j[1]/h
-  camera.projectionMatrix.elements[8]=-2*x;camera.projectionMatrix.elements[9]=-2*y
+  const proj=camera.projectionMatrix.elements,ox=proj[8],oy=proj[9]
+  proj[8]=ox-2*x;proj[9]=oy-2*y
   camera.updateMatrixWorld()
   vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
-  function remember(){for(const o of objects)o.userData.prev.value.multiplyMatrices(vp,o.matrixWorld)}
-  if(!frameID)remember()
+  function remember(){if(record)return record(vp);for(const o of objects)o.userData.prev.value.multiplyMatrices(vp,o.matrixWorld)}
+  if(!frameID){scene.updateMatrixWorld(true);remember()}
   renderer.setClearColor(0,0)
   renderer.shadowMap.autoUpdate=false
-  renderer.shadowMap.needsUpdate=!still
+  if(!config)renderer.shadowMap.needsUpdate=!still
+  const background=scene.background
+  if(config)scene.background=null
   renderer.setRenderTarget(buffer);renderer.render(scene,camera)
   remember()
-  camera.projectionMatrix.elements[8]=camera.projectionMatrix.elements[9]=0
+  proj[8]=ox;proj[9]=oy;scene.background=background
   uni.colorTex.value=buffer.texture[0];uni.velTex.value=buffer.texture[1]
+  if(config){
+   uni.outdoors.value=background?.isTexture?1:0
+   uni.skyTex.value=background?.isTexture?background:sky
+   uni.historyTex.value=hist.texture
+   uni.flash.value=still?1:0
+   uni.focus.value=size.set(config.radius(),0)
+   uni.phase.value=frameID%8*1.21
+   uni.weight.value=frameID?Math.min(frameID/(frameID+1),still?.86:.68):0
+  }else{
   uni.terrainTex.value=relief
   uni.skyTex.value=exterior.visible?valley:sky;uni.historyTex.value=hist.texture
   uni.phase.value=(frameID%32)*1.21;uni.weight.value=frameID?Math.min(frameID/(frameID+1),still?.86:.72):0
@@ -295,6 +397,7 @@ function buildPipeline(){
   uni.eye.value=camera.position
   uni.worldRay.value=new T.Matrix4().multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse)
   shafts(scatter);uni.glowTex.value=scatter.texture
+  }
   uni.shutter.value=frameID?Math.min(.5,.008/Math.max(.001,dt)):0
   uni.shift.value=new T.Vector2(x-lastJitter.x,y-lastJitter.y);lastJitter.set(x,y)
   resolve(resolved)
