@@ -89,3 +89,18 @@ A separate visit describes the 1948 Weule cast iron bells from Burgweiler.
 https://www.youtube.com/watch?v=p7XNoAV79fk
 The model uses a matte iron finish. High-frequency impact noise is shaped
 from short-time spectral measurements of the supplied video.
+
+Lagarde Bells — Saint-Rémy
+Choose Lagarde. The five note buttons toggle individual rotating bells.
+Turn either way with the arrows or drag a bell. Plenum starts all five.
+Brake all slows them to rest. Tap the upper bells for individual strikes.
+The carillon, headstocks and iron gallery reference the supplied video.
+Names, nominal sizes and notes follow the local association inventory.
+https://www.carillonsenpaysdoc.fr/fr/carillons/lagarde-eglise-saint-remy
+Positions of individual bells, façade details, rotational dynamics, clapper
+contacts and synthesized sounds are approximations. The surrounding roads
+and building rectangles are derived from OpenStreetMap contributors.
+https://www.openstreetmap.org/copyright
+The lauragais.js data is available under ODbL 1.0.
+https://opendatacommons.org/licenses/odbl/1-0/
+Ground elevations, fields, trees, house styles and heights are illustrative.
