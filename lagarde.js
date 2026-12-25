@@ -587,21 +587,17 @@ canvas.onpointerdown=e=>{
   }
  }
  const b=$('view').value==='5'?undefined:bells[i]
- if(b){
-  if(b.turn)select(i)
-  else{hammer(b,0);$('hint').textContent=b.name+' · '+b.note;noticeUntil=performance.now()+2000}
- }
  drag={x:e.clientX,y:e.clientY,id:e.pointerId,b,moved:false}
  canvas.setPointerCapture(e.pointerId)
 }
 canvas.onpointermove=e=>{
  if(drag?.id!==e.pointerId)return
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
- if(!drag.moved&&Math.hypot(dx,dy)<4)return
+ if(!drag.moved&&Math.hypot(dx,dy)<(e.pointerType==='touch'?10:4))return
  drag.moved=true
  if(drag.b?.turn){
   const delta=Math.abs(dy)>Math.abs(dx)?dy:dx
-  if(delta&&!drag.pushed){push(drag.b,Math.sign(delta));drag.pushed=true}
+  if(delta&&!drag.pushed){select(drag.b.i);push(drag.b,Math.sign(delta));drag.pushed=true}
  }else{
   yaw-=dx*.006;pitch+=dy*.004
  }
@@ -609,10 +605,15 @@ canvas.onpointermove=e=>{
 }
 canvas.onpointerup=e=>{
  if(drag?.id!==e.pointerId)return
- if(!drag.moved&&drag.b?.turn){push(drag.b)}
+ if(!drag.moved&&drag.b){
+  const b=drag.b
+  if(b.turn){select(b.i);push(b)}
+  else{hammer(b,0);$('hint').textContent=b.name+' · '+b.note;noticeUntil=performance.now()+2000}
+ }
  drag=null
 }
 canvas.onpointercancel=canvas.onlostpointercapture=()=>drag=null
+enablePinch(()=>{drag=null},()=>zoom,z=>{zoom=z;dirty=true},.72,1.6)
 canvas.onwheel=e=>{zoom=clamp(zoom*Math.exp(.001*e.deltaY),.72,1.6);dirty=true}
 const dynamic=new Set()
 for(const b of bells){

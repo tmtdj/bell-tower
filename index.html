@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mieders Bells</title>
+<!doctype html><html lang="en"><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Mieders Bells</title>
 <meta name="description" content="Pull the rope, find the rhythm and ring a bronze bell in a 3D model of Mieders parish church.">
 <meta property="og:title" content="Mieders Bells">
 <meta property="og:description" content="Can you ring the bell? Pull the rope in time with the swing.">
@@ -40,6 +40,49 @@ body.milan h1{font-size:clamp(24px,6vw,46px)}
 .milan #hint{bottom:calc(4vh + 65px);font-size:12px}
 .milan nav button.active{background:#f2d29b;color:#281709}
 @media(max-width:550px){.milan nav button{padding:12px 2.2vw;font-size:clamp(10px,2.9vw,13px)}}
+@media (any-pointer:coarse),(max-width:700px),(max-height:500px){
+ :root{--left:max(10px,env(safe-area-inset-left));--right:max(10px,env(safe-area-inset-right));--top:calc(6px + env(safe-area-inset-top));--dock:max(9px,env(safe-area-inset-bottom));--available:calc(100vw - var(--left) - var(--right))}
+ body{overscroll-behavior:none;-webkit-user-select:none}
+ main{padding:var(--top) var(--right) 0 var(--left)}
+ main h1,body.milan h1,body.lagarde h1{width:fit-content;font-size:clamp(21px,6.4vw,36px);line-height:44px}
+ button,#programs button,#site,#view,#credits summary{min-width:44px;min-height:44px;-webkit-touch-callout:none}
+ #site,#view{-webkit-appearance:none;appearance:none;height:44px;margin-top:4px;padding:7px 23px 7px 9px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-size:5px 5px;background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%;background-repeat:no-repeat;max-width:calc(var(--available) - 109px);vertical-align:top}
+ #site{width:101px}
+ #programs{margin-top:5px}
+ #bolt,#home{top:var(--top)}
+ #home{right:var(--right)}
+ #bolt{right:calc(var(--right) + 50px)}
+ .lagarde #bolt{right:calc(var(--right) + 88px)}
+ #enable{top:calc(var(--top) + 98px);right:var(--right);font-size:11px;padding:5px 8px}
+ nav,#turns{left:calc(var(--left) + var(--available)/2);max-width:var(--available);gap:3px}
+ nav{bottom:var(--dock);padding:4px}
+ nav button{padding:8px 11px}
+ #turns{bottom:calc(var(--dock) + 86px)}
+ #turns button{padding:7px clamp(6px,2.4vw,16px)}
+ #hint,.milan #hint{bottom:calc(var(--dock) + 61px);padding:0 6px}
+ #credits{bottom:auto;left:auto;top:calc(var(--top) + 97px);right:var(--right)}
+ #credits summary{text-align:center;line-height:32px}
+ #credit{left:auto;right:0;bottom:auto;top:47px;min-height:44px;max-width:var(--available);white-space:normal}
+ body:has(#enable:not([hidden])) #credits{visibility:hidden}
+}
+@media(max-width:500px){
+ nav{gap:1px;max-width:calc(100vw - 8px)}
+ nav button,.lagarde nav button,.milan nav button{padding:0 clamp(3px,1.55vw,8px);font-size:clamp(10px,3vw,13px)}
+}
+@media(max-width:359px){
+ nav button,.lagarde nav button,.milan nav button{padding:0 3px;font-size:10px}
+ .lagarde #home,.lagarde #bolt{padding:5px}
+ .lagarde #bolt{right:calc(var(--right) + 80px)}
+}
+@media(max-height:500px){
+ main h1{display:none}
+ #site,#view{margin-top:0}
+ #programs{margin-top:4px}
+ #hint,.milan #hint{display:none}
+ #turns{bottom:calc(var(--dock) + 60px)}
+ #credits{top:calc(var(--top) + 48px)}
+ #enable{top:calc(var(--top) + 48px)}
+}
 </style>
 <canvas></canvas><main><h1>Mieders Bells</h1>
 <select id="site" aria-label="Bell location"><option value="mieders">Mieders</option><option value="ertingen">Ertingen</option><option value="lagarde">Lagarde</option><option value="milan">Milan</option></select>
@@ -52,9 +95,9 @@ body.milan h1{font-size:clamp(24px,6vw,46px)}
 <div id="hint">Hold the rope to pull · Drag the scene to orbit</div>
 <nav><button id="one">Hammer I</button><button id="two">Hammer II</button><button id="ring">Ring now</button><button id="stop">Brake</button></nav></main>
 <details id="credits" hidden><summary aria-label="Map attribution" title="Map attribution">ⓘ</summary><a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · Land Tirol</a></details>
-<script src="three.min.js"></script><script src="assets.js"></script><script src="bell-audio.js?v=11"></script><script src="light.js"></script><script src="surfaces.js?v=9"></script><script src="hammers.js?v=3"></script><script src="render.js?v=16"></script><script src="alpine.js"></script><script src="terrain.js?v=9"></script><script src="village.js?v=9"></script><script src="church.js?v=9"></script><script src="sanctuary.js?v=9"></script><script src="nave.js?v=9"></script><script src="ertingen.js?v=9"></script><script src="lauragais.js?v=11"></script><script src="common.js?v=15"></script><script>
+<script src="three.min.js"></script><script src="assets.js"></script><script src="bell-audio.js?v=11"></script><script src="light.js"></script><script src="surfaces.js?v=9"></script><script src="hammers.js?v=3"></script><script src="render.js?v=16"></script><script src="alpine.js"></script><script src="terrain.js?v=9"></script><script src="village.js?v=9"></script><script src="church.js?v=9"></script><script src="sanctuary.js?v=9"></script><script src="nave.js?v=9"></script><script src="ertingen.js?v=9"></script><script src="lauragais.js?v=11"></script><script src="common.js?v=17"></script><script>
 const entry=document.createElement('script')
-entry.src=milan?'milan.js?v=16':lagarde?'lagarde.js?v=16':'tower.js?v=13'
+entry.src=milan?'milan.js?v=17':lagarde?'lagarde.js?v=17':'tower.js?v=17'
 if(lagarde){
  const strikes=document.createElement('script')
  strikes.src='lagarde-strikes.js?v=1'

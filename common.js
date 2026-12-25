@@ -60,3 +60,42 @@ for(const event of ['touchend','pointerup','click','keydown']){
 function restoreAudio(){if(!document.hidden&&audio&&audio.state!=='running')unlock()}
 document.addEventListener('visibilitychange',restoreAudio)
 window.addEventListener('pageshow',restoreAudio)
+
+// Capture only canvas contacts, leaving the independent controls usable.
+function enablePinch(cancelDrag,getZoom,setZoom,min,max){
+ const fingers=new Map()
+ let pinching=false,startDistance=0,startZoom=1
+ function distance(){
+  const [a,b]=fingers.values()
+  return Math.max(12,Math.hypot(a.x-b.x,a.y-b.y))
+ }
+ function anchor(){startDistance=distance();startZoom=getZoom()}
+ function handle(e){
+  if(e.pointerType!=='touch')return
+  const id=e.pointerId
+  if(e.type==='pointerdown'){
+   fingers.set(id,{x:e.clientX,y:e.clientY})
+   canvas.setPointerCapture(id)
+   if(fingers.size===2){
+    cancelDrag();pinching=true;anchor()
+   }
+  }else if(!fingers.has(id))return
+  if(pinching)e.stopImmediatePropagation()
+  if(e.type==='pointermove'){
+   fingers.set(id,{x:e.clientX,y:e.clientY})
+   if(fingers.size===2)setZoom(T.MathUtils.clamp(startZoom*startDistance/distance(),min,max))
+  }else if(e.type!=='pointerdown'){
+   fingers.delete(id)
+   if(fingers.size===2)anchor()
+   if(!fingers.size)pinching=false
+  }
+ }
+ for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])
+  canvas.addEventListener(type,handle,true)
+ function resetGesture(){
+  fingers.clear();pinching=false;cancelDrag()
+ }
+ window.addEventListener('blur',resetGesture)
+ window.addEventListener('orientationchange',resetGesture)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)resetGesture()})
+}

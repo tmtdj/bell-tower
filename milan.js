@@ -789,18 +789,22 @@ $('home').onclick=reset;$('view').onchange=reset
 window.addEventListener('resize',size)
 const ray=new T.Raycaster()
 canvas.onpointerdown=e=>{
+ if(drag||e.button!==0)return
  unlock();canvas.setPointerCapture(e.pointerId)
- drag={x:e.clientX,y:e.clientY,a:pan,b:tilt}
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,a:pan,b:tilt}
 }
 canvas.onpointermove=e=>{
- if(!drag)return
+ if(drag?.id!==e.pointerId)return
+ if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<(e.pointerType==='touch'?10:6))return
+ drag.moved=true
  const c=T.MathUtils.clamp,limit=[1,.52,1.78,.11,.21,.65,.52,.7][view]
  pan=c(drag.a-(e.clientX-drag.x)*.004,-limit,limit)
  tilt=c(drag.b+(e.clientY-drag.y)*.003,-.22,view<3?.42:.24)
  dirty=true
 }
 canvas.onpointerup=e=>{
- if(drag&&view>=5&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6){
+ if(drag?.id!==e.pointerId)return
+ if(!drag.moved&&view>=5&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<(e.pointerType==='touch'?10:6)){
   ray.setFromCamera(new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),camera)
   const hit=ray.intersectObjects(picks.filter(o=>bells[o.userData.id].tongue.parent.parent===rooms[view]),false)[0]
   if(hit)toll(hit.object.userData.id)
@@ -808,6 +812,7 @@ canvas.onpointerup=e=>{
  drag=null
 }
 canvas.onlostpointercapture=canvas.onpointercancel=()=>drag=null
+enablePinch(()=>{drag=null},()=>zoom,z=>{zoom=z;dirty=true},.48,1.28)
 canvas.onwheel=e=>{zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.48,1.28);dirty=true}
 const dynamic=new Set()
 for(const b of bells){

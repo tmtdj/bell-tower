@@ -405,6 +405,17 @@ function resize(){
 }
 resize();window.onresize=resize
 const pull=$('pull')
+const thumbGrip=matchMedia('(pointer:coarse) and (max-width:1024px)')
+let gripMin,gripMax,gripLeft,gripRight
+function placeGripBounds(){
+ gripMin=$('programs').getBoundingClientRect().bottom+32
+ gripMax=document.querySelector('nav').getBoundingClientRect().top-(innerHeight<=500?35:63)
+ const padding=getComputedStyle(document.querySelector('main'))
+ gripLeft=Math.max(61,parseFloat(padding.paddingLeft)+56)
+ gripRight=innerWidth-Math.max(61,parseFloat(padding.paddingRight)+56)
+}
+placeGripBounds()
+window.addEventListener('resize',placeGripBounds)
 function project(y){return (ertingen?new V(1.27,y,1.19*Math.cos(angle)):new V(1.66,y,1.326)).project(camera)}
 for(const el of [canvas,pull]){
  el.onpointerdown=e=>{
@@ -438,6 +449,7 @@ pull.onkeyup=e=>{if(e.code==='Space'||e.code==='Enter')releasePull()}
 pull.onblur=()=>{if(!drag)releasePull()}
 window.onblur=()=>{drag=null;releasePull()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){drag=null;releasePull()}})
+enablePinch(()=>{if(drag?.rope)releasePull();drag=null},()=>zoom,z=>{zoom=z},.58,1.35)
 canvas.onwheel=e=>zoom=T.MathUtils.clamp(zoom*Math.exp(.001*e.deltaY),.58,1.35)
 const clock=new T.Clock()
 function frame(){
@@ -474,8 +486,8 @@ function frame(){
  pipeline()
  // The grip travels with the wheel but the target stays put between pulls.
  const pt=project(ertingen?-2.65:camera.aspect<.8?-3.16:-1.88)
- pull.style.left=(view===views.belfry||ertingen&&view===views.floor?T.MathUtils.clamp((1+pt.x)*innerWidth/2,61,innerWidth-61):innerWidth-70)+'px'
- pull.style.top=T.MathUtils.clamp(view===views.belfry?(1-pt.y)*innerHeight/2:innerHeight*.69,110,innerHeight-147)+'px'
+ pull.style.left=(!thumbGrip.matches&&(view===views.belfry||ertingen&&view===views.floor)?T.MathUtils.clamp((1+pt.x)*innerWidth/2,gripLeft,gripRight):gripRight)+'px'
+ pull.style.top=T.MathUtils.clamp(thumbGrip.matches?gripMax-10:view===views.belfry?(1-pt.y)*innerHeight/2:innerHeight*.69,Math.min(gripMin,gripMax),gripMax)+'px'
  pull.classList.toggle('active',pulling)
  pull.classList.toggle('against',opposing)
  $('fill').style.transform='scaleX('+effort+')'
