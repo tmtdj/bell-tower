@@ -1,0 +1,538 @@
+'use strict'
+document.body.classList.add('milan')
+document.querySelector('h1').textContent=document.title='Duomo di Milano'
+$('pull').remove()
+$('home').textContent='Reset view'
+$('view').replaceChildren(...['Piazza del Duomo','West façade','Rooftops','Cathedral nave','High altar','Santa Maria','Ambrogio & Barnaba','Terrace bell'].map((n,i)=>new Option(n,i)))
+const nav=document.querySelector('nav')
+nav.replaceChildren()
+function control(parent,id,name,fn){
+ const b=document.createElement('button')
+ b.textContent=name;b.id=id;b.onclick=fn;parent.append(b);return b
+}
+const outside=group(scene),inside=group(scene),south=group(scene),east=group(scene),terrace=group(scene)
+const rooms=[outside,outside,outside,inside,inside,south,east,terrace]
+let dirty=true,view=0,pan=0,tilt=0,zoom=1,drag,program=[],time=0
+const matte=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.86,...extra})
+const marble=matte(0xead8ca),white=matte(0xfff6e8),rose=matte(0xb9a296),shadow=matte(0x514342),dark=matte(0x241e1b)
+const gilt=matte(0xe4a533,{metalness:.72,roughness:.3})
+const sun=add(scene,new T.DirectionalLight(0xffe6c6,2.25),-45,73,30)
+const ambient=add(scene,new T.HemisphereLight(0xfff8f2,0xceadb1,1))
+camera.far=1100
+renderer.shadowMap.enabled=true
+renderer.shadowMap.autoUpdate=false
+sun.castShadow=true
+sun.position.set(-80,136,18)
+sun.target=add(scene,new T.Object3D(),0,15,-58)
+Object.assign(sun.shadow.camera,{left:-113,right:113,top:118,bottom:-118,near:1,far:360})
+sun.shadow.camera.updateProjectionMatrix()
+sun.shadow.mapSize.set(2048,2048)
+sun.shadow.bias=-.00015;sun.shadow.normalBias=.08
+const maps=[0,1].map(()=>{const t=new T.Texture();t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t})
+const art=document.createElement('script')
+art.src='milan-art.js'
+art.onload=()=>duomoArt.forEach((url,i)=>{
+ const img=new Image()
+ img.onload=()=>{maps[i].image=img;maps[i].needsUpdate=true;dirty=true}
+ img.src=url
+})
+document.body.append(art)
+const photo=i=>new T.MeshBasicMaterial({map:maps[i],toneMapped:false})
+const face=photo(0),altar=photo(1)
+const cube=new T.BoxGeometry(),pole=new T.CylinderGeometry(1,1,1,10),point=new T.ConeGeometry(1,1,8),orb=new T.SphereGeometry(1,10,7)
+function shape(p,g,m,x,y,z,w,h,d){
+ const o=mesh(p,g,m,x,y,z);o.scale.set(w,h,d);return o
+}
+const block=(p,m,...a)=>shape(p,cube,m,...a)
+const column=(p,m,x,y,z,r,h)=>shape(p,pole,m,x,y,z,r,h,r)
+const cap=(p,m,x,y,z,r,h)=>shape(p,point,m,x,y,z,r,h,r)
+function bar(p,m,a,b,w){
+ const u=new V(...a),v=new V(...b),mid=u.clone().lerp(v,.5)
+ const o=block(p,m,...mid.toArray(),w,u.distanceTo(v),w)
+ o.quaternion.setFromUnitVectors(new V(0,1,0),v.sub(u).normalize())
+ return o
+}
+// Consolidate repeated stonework into instanced draws for phone GPUs.
+function batch(p){
+ p.updateMatrixWorld(true)
+ const buckets=new Map(),inverse=p.matrixWorld.clone().invert()
+ p.traverse(o=>{
+  if(!o.isMesh)return
+  const key=o.geometry.id+'-'+o.material.id
+  if(!buckets.has(key))buckets.set(key,[])
+  buckets.get(key).push(o)
+ })
+ for(const list of buckets.values()){
+  if(list.length<2)continue
+  const inst=new T.InstancedMesh(list[0].geometry,list[0].material,list.length)
+  list.forEach((o,i)=>{inst.setMatrixAt(i,inverse.clone().multiply(o.matrixWorld));o.removeFromParent()})
+  inst.castShadow=inst.receiveShadow=true;p.add(inst)
+ }
+}
+function pinnacle(p,x,y,z,h,r){
+ column(p,marble,x,y+h*.17,z,r,.34*h)
+ for(let j=0;j<4;j++){
+  const a=j*pi/2
+  column(p,white,x+r*Math.cos(a),y+h*.19,z+r*Math.sin(a),r*.17,.38*h)
+  cap(p,white,x+r*Math.cos(a),y+h*.42,z+r*Math.sin(a),r*.29,h*.15)
+ }
+ cap(p,marble,x,y+h*.625,z,r*1.03,h*.59)
+ for(let j=0;j<6;j++)column(p,white,x,y+h*(.335+j*.098),z,r*(1.22-j*.18),.034*h)
+ column(p,white,x,y+.94*h,z,r*.13,.13*h)
+ shape(p,orb,white,x,y+h,z,r*.18,r*.23,r*.18)
+}
+function tracery(p,x,y,z,w,h){
+ block(p,shadow,x,y,z,w,h,.25)
+ for(let k=-2;k<=2;k++)block(p,marble,x+w*k/5,y,z+.2,.14,h,.2)
+ for(let k=-1;k<=1;k++)block(p,rose,x,y+k*h*.27,z+.21,w,.12,.19)
+ for(const s of [-1,1]){
+  bar(p,white,[x+s*w/2,y+h/2,z+.2],[x,y+h*.69,z+.2],.29)
+  block(p,white,x+s*w/2,y,z+.2,.3,h,.4)
+ }
+}
+// Perspective registration of the portal photograph on five recessed bays.
+function front(){
+ for(let n=-2;n<=2;n++){
+  const x=n*13.4,h=[39,29,21][Math.abs(n)]
+  const geo=new T.PlaneGeometry(13.4,h,48,100)
+  const pos=geo.attributes.position,uv=geo.attributes.uv
+  for(let i=0;i<pos.count;i++){
+   const dx=pos.getX(i),y=pos.getY(i)+h/2
+   const den=1+.011*y
+   uv.setXY(i,.5+(x+dx)*11.15/760/den,1-(508-y*13.2/den)/511)
+   pos.setZ(i,-Math.max(0,1-Math.abs(dx)/3.6)*.8)
+  }
+  mesh(outside,geo,face,x,h/2,.01)
+  block(outside,marble,x,h/2,-1.85,13.4,h,2)
+  for(let j=-5;j<=5;j++){
+   const rise=(6-Math.abs(j))*(n===0?.85:.58)
+   pinnacle(outside,x+j*1.17,h,-.5,rise+1.4,.33)
+   bar(outside,white,[x+j*1.17,h+rise*.66,-.5],[x+(j+1)*1.17,h+(6-Math.abs(j+1))*(n===0?.85:.58)*.66,-.5],.24)
+  }
+ }
+ for(const s of [-1,1])for(let i=0;i<3;i++){
+  const x=s*(6.7+13.4*i),h=[40,30,22][i]
+  block(outside,rose,x,h/2,.1,2.5,h,2.1)
+  for(let j=-1;j<=1;j++){
+   column(outside,marble,x+j*.9,h/2,1.26,.29,h)
+   pinnacle(outside,x+j*1.12,h,.1,j===0?13:10,.66)
+  }
+  for(let k=1;k<h;k+=4.2){
+   block(outside,white,x,k,1.2,2.7,.3,.85)
+   cap(outside,marble,x,k+2.9,1.6,.68,1.7)
+   column(outside,marble,x,k+1.2,1.55,.29,1.7)
+   shape(outside,orb,white,x,k+2.09,1.55,.26,.33,.26)
+  }
+ }
+}
+front()
+for(let n=-2;n<=2;n++){
+ const h=[38,29,21][Math.abs(n)]
+ block(outside,marble,n*13.4,h/2,-73,13.4,h,141)
+ for(let k=0;k<4;k++)block(outside,white,n*13.4,h+k*.45,-73,13.7-k*2,.52,141)
+}
+for(const s of [-1,1]){
+ const flank=group(outside);flank.rotation.y=s*pi/2
+ for(let j=0;j<14;j++){
+  const z=-4-j*10
+  tracery(flank,-s*z,10,33.6,5.6,14)
+  for(let k=0;k<3;k++){
+   const x=s*(33.5-k*13.4),h=22+8*k
+   block(outside,rose,x,h/2,z,1.9,h,1.65)
+   pinnacle(outside,x,h,z,9+k,1)
+   if(k<2){
+    bar(outside,white,[x,h+3,z],[x-s*13.4,h+10,z],.8)
+    for(let n=1;n<9;n++)column(outside,marble,x-s*n*1.46,h+1.55+n*.39,z,.18,2.9+n*.78)
+   }
+  }
+  for(let k=0;k<5;k++)pinnacle(outside,s*33.2,21,z-k*2,2.3,.28)
+ }
+ block(outside,marble,s*39,15,-97,12,30,26)
+ for(let j=0;j<3;j++)tracery(flank,s*(89+j*8),13,45.1,5,20)
+}
+for(let j=0;j<8;j++){
+ const a=j*pi/4
+ pinnacle(outside,13*Math.cos(a),44,-96+13*Math.sin(a),21,1.6)
+ bar(outside,white,[13*Math.cos(a),54,-96+13*Math.sin(a)],[0,72,-96],1.6)
+}
+column(outside,marble,0,43,-96,14,20)
+pinnacle(outside,0,53,-96,51,4)
+cap(outside,gilt,0,105,-96,.85,3.8)
+shape(outside,orb,gilt,0,107,-96,.39,.45,.39)
+for(let k=0;k<7;k++)block(outside,marble,0,-.17*k-.1,2,78+k,.23,5+k*1.3)
+for(let i=-22;i<=22;i++)for(let j=0;j<36;j++)block(outside,(i+j)%3===0?rose:marble,i*5,-1.29,j*5,4.98,.25,4.98)
+for(const s of [-1,1])for(let j=0;j<16;j++){
+ const z=8*j+14
+ block(outside,rose,s*67,11,z,10,24,8)
+ for(let k=0;k<3;k++)block(outside,marble,s*61.5,k*7+6,z,2,.8,8)
+ for(let k=0;k<2;k++)for(let i=0;i<2;i++)block(outside,shadow,s*61.8,10+k*6,z+i*4-2,.4,4,2.4)
+ column(outside,white,s*60.8,2.5,z,.72,7)
+}
+// Perforated gables connect the steeply stepped roofline.
+for(let i=-2;i<=2;i++){
+ const h=[39,29,21][Math.abs(i)]
+ for(let j=0;j<20;j++){
+  const t=(j+.5)/20,x=13.4*(i+t-.5)
+  const rise=i===0?6*(1-Math.abs(t*2-1)):(i<0?t:1-t)*8.4
+  block(outside,rose,x,h+rise*.35,-1.23,.68,rise*.7+.4,1.3)
+  if(j%2===0)column(outside,marble,x,h+rise*.5,-.35,.17,rise+.5)
+  if(j%2===0)cap(outside,marble,x,h+rise+.68,-.35,.39,1.5)
+  block(outside,marble,x,h+rise,-.35,.79,.48,.64)
+ }
+}
+for(let j=0;j<8;j++){
+ const a=j*pi/4
+ const wall=group(outside,13.2*Math.sin(a),42,-96+13.2*Math.cos(a));wall.rotation.y=a
+ tracery(wall,0,1,1,7,10)
+ for(let k=-2;k<=2;k++)pinnacle(wall,k*1.9,10,1,5,.43)
+ for(let k=0;k<4;k++)pinnacle(wall,(k-1.5)*1.95,17,-6,9,.64)
+}
+block(outside,rose,0,-1.65,0,1500,.4,1500)
+const slate=matte(0x756259),clay=matte(0xa5664d),cream=matte(0xe4c3a0)
+const town=document.createElement('canvas')
+town.width=512;town.height=512
+const tc=town.getContext('2d')
+tc.fillStyle='#ffe9cb';tc.fillRect(0,0,512,512)
+for(let j=0;j<5;j++){
+ tc.fillStyle='#b9ac9f';tc.fillRect(0,j*102,512,6)
+ for(let i=0;i<6;i++){
+  const x=i*85+23,y=j*102+18
+  tc.fillStyle='#f9f4e5';tc.fillRect(x-4,y-4,48,70)
+  tc.fillStyle='#515056';tc.fillRect(x,y,40,60)
+  tc.fillStyle='#b9a994';tc.fillRect(x+19,y,2,60);tc.fillRect(x,y+21,40,3)
+  tc.fillStyle='#8c7564';tc.fillRect(x-6,y+62,52,5)
+ }
+}
+const townMap=new T.CanvasTexture(town);townMap.colorSpace=T.SRGBColorSpace
+const houses=[0xdcbd9f,0xf5eddc,0xd7b5a7,0xb7b4ad].map(color=>matte(color,{map:townMap}))
+for(let i=-15;i<=15;i++)for(let j=-13;j<=13;j++){
+ if(Math.abs(i)<4&&j>=-8&&j<8)continue
+ const n=Math.abs(Math.sin(i*37+j*84)),h=9+18*n
+ const x=i*23,z=j*25,w=17+4*n,d=17+6*Math.abs(Math.cos(i*13+j))
+ const lot=group(outside,x,0,z)
+ lot.rotation.y=.18*Math.sin(i*.72+j*.4)
+ block(lot,houses[Math.abs(i*13+j*3)%4],0,h/2-1,0,w,h,d)
+ block(lot,white,0,h-1,0,w+.45,.45,d+.45)
+ const roof=n>.3?clay:slate
+ for(const sign of [-1,1])block(lot,roof,0,h+.25,d*sign*.25,w+.3,.55,d*.54).rotation.x=.23*sign
+ block(lot,cream,w*.33,h+1.6,1,1.3,3.8,1.1)
+}
+batch(outside)
+// Dark bundled piers, carved capitals, ribbed vaults and marble inlay.
+const pier=matte(0x706461),trim=matte(0xc8ac86),tile=matte(0xd0bca7),black=matte(0x302725)
+const candle=matte(0xffedc4,{emissive:0xffae4a,emissiveIntensity:4})
+const vault=matte(0x493932,{side:T.DoubleSide})
+const pane=matte(0x8db7d1,{emissive:0x729abb,emissiveIntensity:1.6})
+for(let i=-9;i<=9;i++)for(let j=0;j<34;j++){
+ const x=i*3,z=6-j*3
+ block(inside,tile,x,-.12,z,2.99,.23,2.99)
+ block(inside,black,x,-.004,z,1.94,.008,1.94).rotation.y=pi/4
+ block(inside,rose,x,0,z,1.53,.008,1.53).rotation.y=pi/4
+ block(inside,tile,x,.004,z,1.06,.008,1.06)
+}
+function rib(a,b,rise){
+ let last=a
+ for(let j=1;j<=16;j++){
+  const t=j/16
+  const p=[a[0]+(b[0]-a[0])*t,a[1]+rise*Math.pow(1-Math.abs(2*t-1),.56),a[2]+(b[2]-a[2])*t]
+  bar(inside,trim,last,p,.32);last=p
+ }
+}
+for(let j=0;j<7;j++){
+ const z=-2-j*12
+ for(const s of [-1,1])for(const x of [s*8,s*19]){
+  column(inside,pier,x,13,z,1.5,26)
+  for(let k=0;k<12;k++){
+   const a=k*pi/6,dx=Math.sin(a),dz=Math.cos(a)
+   column(inside,pier,x+dx*1.35,11,z+dz*1.35,.35,22)
+   const sx=x+dx*1.85,sz=z+dz*1.85
+   column(inside,trim,sx,23,z+dz*1.85,.29,2.2)
+   shape(inside,orb,trim,sx,24.3,sz,.23,.31,.23)
+   cap(inside,gilt,sx,25,sz,.53,1.2)
+  }
+  for(const h of [.3,1,1.5,21,21.6,25.7,26.2])column(inside,h===21.6?gilt:pier,x,h,z,2.18,.44)
+  if(j<6)rib([x,26,z],[x,26,z-12],8)
+ }
+ rib([-8,26,z],[8,26,z],16)
+ if(j===6)break
+ for(const s of [-1,1]){
+  rib([8*s,26,z],[-8*s,26,z-12],16)
+  block(inside,vault,18*s,35,z-6,21,1,12)
+  block(inside,pier,27*s,17,z-6,1,36,12)
+  block(inside,pane,26*s,17,z-6,.15,18,6)
+  for(let k=-2;k<=2;k++)block(inside,black,25.8*s,17,z-6+k,.18,18,.1)
+  for(let k=0;k<10;k++)block(inside,black,25.8*s,8+2*k,z-6,.15,.13,6)
+  const g=new T.PlaneGeometry(8,12,24,1),v=g.attributes.position
+  for(let k=0;k<v.count;k++){
+   const t=v.getX(k)/8+.5
+   v.setXYZ(k,8*s*t,26+16*Math.pow(1-t,.56),v.getY(k))
+  }
+  g.computeVertexNormals();mesh(inside,g,vault,0,.26,z-6)
+  column(inside,gilt,6*s,6,z,.085,12)
+  hoop(inside,gilt,s*6,7,z,.64,.06).rotation.x=pi/2
+  for(let k=0;k<8;k++)column(inside,candle,s*6+.64*Math.cos(k*pi/4),7.2,z+.64*Math.sin(k*pi/4),.065,.36)
+ }
+}
+const stained=document.createElement('canvas')
+stained.width=192;stained.height=512
+const cg=stained.getContext('2d')
+cg.fillStyle='#171823';cg.fillRect(0,0,192,512)
+for(let i=0;i<16;i++)for(let j=0;j<43;j++){
+ cg.fillStyle=['#11305a','#b45138','#293e72','#edb951','#8b2827','#79a4d6','#f4e6b5'][Math.floor(Math.random()*7)]
+ cg.fillRect(i*12,j*12,10,10)
+}
+const glass=new T.CanvasTexture(stained);glass.colorSpace=T.SRGBColorSpace
+pane.emissiveMap=glass;pane.emissiveIntensity=2.4
+const backdrop=new T.PlaneGeometry(58,38.9,100,30),vp=backdrop.attributes.position
+for(let j=0;j<vp.count;j++)vp.setZ(j,.02*vp.getX(j)**2)
+mesh(inside,backdrop,altar,0,19,-84)
+for(let j=0;j<3;j++)block(inside,trim,0,.2+j*.24,-69-j,15-j,.25,7)
+block(inside,rose,0,1.57,-69,5,1.4,1.9)
+block(inside,white,0,2.35,-69,5.6,.24,2.3)
+block(inside,gilt,0,4,-69,.1,3.8,.14)
+block(inside,gilt,0,4.87,-69,1.86,.13,.14)
+for(let s of [-1,1])for(let j=0;j<18;j++){
+ const z=-6-j*3
+ for(const h of [.57,1.2])block(inside,wood,s*4,h,z,5.2,.15,.6)
+ for(let k of [-1,1])block(inside,wood,s*4+2.35*k,.62,z,.17,1.3,.57)
+}
+for(let j=0;j<4;j++)add(inside,new T.PointLight(0xffddbe,320,40),0,13,-8-19*j)
+batch(inside)
+const bells=[],picks=[]
+const patina=bronze.clone();patina.color.setHex(0x71a29a);patina.metalness=.53;patina.roughness=.69
+const rim=matte(0x7d9684,{metalness:.56}),frame=matte(0xaba595,{metalness:.26})
+const specs=[['Santa Maria',2.12,206,1582],['Ambrogio',1.76,246.94,1577],['Barnaba',1.28,309,1515],['Terrace',.4,987.77,null]]
+function chamber(p,items){
+ for(const s of [-1,1]){
+  block(p,stone,s*3.1,1,0,.3,7,6)
+  for(let j=-2;j<3;j++)block(p,frame,s*2.7,1.55,j,.15,5.6,.13)
+  bar(p,frame,[s*2.7,-1,2.3],[s*2.7,3,-2],.18)
+ }
+ block(p,stone,0,-1.45,0,6,.3,7)
+ block(p,stone,0,3.98,0,6,.25,7)
+ for(let j=-2;j<=2;j++){
+  block(p,frame,0,3.42,j,6,.22,.21)
+  block(p,stone,j*1.28,1,-2.8,.47,6,.45)
+ }
+ for(let j=0;j<10;j++)block(p,frame,0,j*.48-1,-2.55,6,.085,.23)
+ block(p,pane,0,1,-3,6,6,.18)
+ add(p,new T.PointLight(0xffe6c6,15,8),-1,2,2)
+ for(const i of items){
+  const [name,d,hz,year]=specs[i],x=[0,-1.18,1.14,0][i],y=i===3?1.79:2.78
+  for(let s of [-1,1]){
+   block(p,frame,x+s*.53*d,1.22,0,.105,4.95,.16)
+   block(p,frame,x+s*.53*d,3.16,0,.17,.26,4.6)
+  }
+  block(p,frame,x,3,0,d*1.22,.25,.36)
+  const body=group(p,x,y,0);body.scale.setScalar(d)
+  const profile=[[0,0],[.15,-.008],[.226,-.038],[.25,-.089],[.258,-.17],[.275,-.33],[.303,-.51],[.341,-.641],[.4,-.746],[.5,-.83],[.5,-.862],[.464,-.86],[.401,-.813],[.337,-.735],[.28,-.61],[.233,-.4],[.201,-.16],[.159,-.095],[0,-.077]]
+  const shell=mesh(body,new T.LatheGeometry(profile.reverse().map(a=>new T.Vector2(...a)),96),patina)
+  shell.userData.id=i;picks.push(shell)
+  for(const [h,r] of [[.09,.25],[.113,.254],[.25,.266],[.27,.269],[.65,.35],[.666,.357],[.748,.4],[.844,.5]])hoop(body,rim,0,-h,0,r,.005).rotation.x=pi/2
+  for(let j=0;j<4;j++)hoop(body,patina,0,.036,0,.092,.019).rotation.y=j*pi/4
+  for(let j=0;j<60;j++){
+   const a=j*pi/30
+   const o=block(body,rim,.261*Math.sin(a),-.182,.261*Math.cos(a),.011,.034,.006)
+   o.rotation.y=a
+  }
+  const tongue=group(body,0,-.066,0)
+  cyl(tongue,iron,0,-.47,0,.019,.9)
+  ball(tongue,iron,0,-.69,0,.071)
+  cyl(tongue,iron,0,-.92,0,.035,.075)
+  const cable=bar(p,iron,[x,y-d,0],[x-1.6,-1.25,0],.017)
+  bells.push({name,hz,year,tongue,cable,x,y,d,t:0,side:1})
+ }
+}
+chamber(south,[0]);chamber(east,[1,2]);chamber(terrace,[3])
+block(terrace,frame,0,2.38,0,.1,1.16,.11)
+block(terrace,iron,0,1.84,0,.49,.068,.12)
+bells[3].tongue.parent.children[0].material=bronze
+
+function milanAudio(ctx){
+ const master=ctx.createDynamicsCompressor(),out=ctx.createGain(),space=ctx.createConvolver(),wet=ctx.createGain()
+ master.threshold.value=-14;master.ratio.value=5;out.gain.value=.57
+ master.connect(out).connect(ctx.destination);space.connect(wet).connect(master)
+ const tail=ctx.createBuffer(2,ctx.sampleRate*6,ctx.sampleRate)
+ for(let c=0;c<2;c++){
+  const a=tail.getChannelData(c)
+  let v=0
+  for(let j=0;j<a.length;j++){
+   v=.82*v+.18*(Math.random()*2-1)
+   if(j>.036*ctx.sampleRate)a[j]=v*Math.exp(-6.9*j/a.length)
+  }
+ }
+ space.normalize=false;space.buffer=tail
+ const samples=(typeof lagardeStrikes==='undefined'?[]:lagardeStrikes).map(str=>{
+  const data=atob(str),buf=ctx.createBuffer(1,data.length/2,22050),s=buf.getChannelData(0)
+  for(let j=0;j<s.length;j++)s[j]=((data.charCodeAt(2*j)+256*data.charCodeAt(2*j+1))<<16>>16)/32768
+  return buf
+ })
+ return {strike(i){
+  const hz=specs[i][2],t=ctx.currentTime,panNode=ctx.createStereoPanner()
+  panNode.pan.value=[0,-.32,.32,0][i]
+  const filter=ctx.createBiquadFilter()
+  filter.frequency.value=[1950,3800,2900,1460,1280,7900,7900,6400][view]
+  wet.gain.setTargetAtTime([.014,.016,.009,.038,.041,.008,.008,.015][view],t,.15)
+  filter.connect(panNode);panNode.connect(master);panNode.connect(space)
+  if(samples.length){
+   const src=ctx.createBufferSource(),g=ctx.createGain()
+   src.buffer=samples[[2,0,1,1][i]]
+   src.playbackRate.value=hz/[389.8,438.2,519.2,519.2][i]
+   g.gain.value=.3
+   src.connect(g).connect(filter);src.start()
+  }
+  for(const [ratio,amp,life] of [[.5,.061,18],[1,.062,13],[1.191,.031,11],[1.496,.014,7],[2.003,.045,7],[2.62,.017,4],[2.99,.013,3],[4.12,.011,2],[5.3,.01,1.3]]){
+   for(const delta of [0,.57]){
+    const osc=ctx.createOscillator(),gain=ctx.createGain(),end=t+life*206/hz
+    osc.frequency.value=ratio*hz+delta*Math.sqrt(ratio)
+    gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(amp*(delta?.37:.8),t+.009)
+    gain.gain.exponentialRampToValueAtTime(.00001,end)
+    osc.connect(gain).connect(filter);osc.start(t);osc.stop(end+.02)
+   }
+  }
+ }}
+}
+function toll(i){
+ const b=bells[i]
+ if(!b.t){b.t=.88;b.side*=-1}
+}
+function stop(){
+ program=[]
+ $('auto').textContent='Auto';$('coronation').textContent='Coronation'
+ for(const id of ['auto','coronation'])$(id).setAttribute('aria-pressed','false')
+ for(const b of bells){b.t=0;b.tongue.rotation.z=0;b.button.classList.remove('active')}
+ dirty=true
+}
+function play(id){
+ unlock()
+ const playing=$(id).getAttribute('aria-pressed')==='true'
+ stop()
+ if(playing)return
+ time=0
+ $(id).setAttribute('aria-pressed','true')
+ $(id).textContent=id==='auto'?'Stop auto':'Stop coronation'
+ if(id==='coronation'){
+  for(let j=0;j<6;j++)for(let i=0;i<3;i++)program.push([j*4+i*.94,2-i])
+ }else{
+  for(let i=0;i<3;i++)for(let j=0;j<18;j++)program.push([i*4.8+j*[3.74,3.21,2.77][i],i])
+  program.sort((a,b)=>a[0]-b[0])
+ }
+}
+$('auto').onclick=()=>play('auto')
+control($('programs'),'coronation','Coronation',()=>play('coronation'))
+bells.forEach((b,i)=>b.button=control(nav,'bell'+i,b.name,()=>{unlock();toll(i)}))
+control(nav,'stop','Stop',stop)
+const settings=[
+ [0,26,-7,112,-.21,-.19,43,1.02],
+ [0,26,0,85,0,.035,41,1.04],
+ [0,52,-83,146,.91,.29,54,1.1],
+ [0,11,-38,42,0,-.19,64,.55],
+ [0,7,-73,17,0,-.22,57,.83],
+ [0,1.72,0,2.64,.24,-.46,58,.93],
+ [-.14,1.83,0,2.9,0,-.32,64,1.36],
+ [0,1.56,0,.92,.13,-.23,47,.62]]
+// Vary the marble grain across each course.
+const masonry=document.createElement('canvas');masonry.width=masonry.height=512
+const mg=masonry.getContext('2d')
+for(let i=0;i<16;i++)for(let j=-1;j<8;j++){
+ const shade=202+Math.round(Math.random()*42)
+ mg.fillStyle='rgb('+shade+','+(shade-5)+','+(shade-4)+')'
+ mg.fillRect(j*64+(i%2)*32,i*32,63.5,31.5)
+}
+const courses=new T.CanvasTexture(masonry)
+courses.colorSpace=T.SRGBColorSpace;courses.wrapS=courses.wrapT=T.RepeatWrapping
+for(const m of [marble,pier,trim,white])m.map=courses
+const skyCanvas=document.createElement('canvas')
+skyCanvas.width=4;skyCanvas.height=512
+const skyCtx=skyCanvas.getContext('2d'),gradient=skyCtx.createLinearGradient(0,0,0,512)
+gradient.addColorStop(0,'#487fb5');gradient.addColorStop(.64,'#dfecf0');gradient.addColorStop(1,'#eedfce')
+skyCtx.fillStyle=gradient;skyCtx.fillRect(0,0,4,512)
+const haze=new T.CanvasTexture(skyCanvas)
+const skyBand=skyCanvas.cloneNode()
+const sk=skyBand.getContext('2d'),fade=sk.createLinearGradient(0,0,0,512)
+fade.addColorStop(0,'#6895bf');fade.addColorStop(.24,'#d8d8d1');fade.addColorStop(1,'#d8d8d1')
+sk.fillStyle=fade;sk.fillRect(0,0,4,512)
+haze.image=skyBand;haze.colorSpace=T.SRGBColorSpace;haze.needsUpdate=true
+const cielo=new T.CanvasTexture(skyCanvas);cielo.colorSpace=T.SRGBColorSpace
+function reset(){
+ view=+$('view').value;pan=tilt=0;zoom=1
+ for(const room of [outside,inside,south,east,terrace])room.visible=rooms[view]===room
+ bells[3].button.hidden=view!==7
+ const ext=outside.visible
+ scene.background=view===2?haze:ext?cielo:new T.Color(0x1c1514)
+ scene.fog=ext?new T.Fog(0xd8d8d1,view===2?150:186,view===2?340:435):inside.visible?new T.FogExp2(0x3e3029,.008):null
+ sun.intensity=ext?2.35:0;renderer.shadowMap.needsUpdate=true
+ ambient.intensity=ext?1.19:inside.visible?.43:.74
+ scene.environment=ext||inside.visible?null:env
+ $('hint').textContent=view>=5?'Tap the bronze to strike · Drag to look around':'Tap a bell below · Drag to look around'
+ dirty=true
+}
+function place(){
+ const [x,y,z,r,a,h,lens,ratio]=settings[view]
+ const d=r*Math.max(1,ratio/camera.aspect/(outside.visible?1.8:1))
+ const yaw=a+pan,pitch=(view===6&&camera.aspect<1?-.115:h)+tilt
+ const target=new V(x,y,z)
+ camera.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(d).add(target)
+ if(inside.visible||view>=5){
+  camera.position.z=Math.min(view===6?3.14:view>=5?2.84:view===3?4:-55,camera.position.z)
+  camera.position.x=T.MathUtils.clamp(camera.position.x,view>=5?-2.4:-5,view>=5?2.4:5)
+ }
+ camera.position.y=Math.max(view>=5?-.82:1.75,camera.position.y)
+ camera.fov=Math.min(view===6?119:105,lens*zoom*(inside.visible||view>=5?Math.min(view===6?1.85:1.63,Math.max(1,ratio/camera.aspect)):Math.min(1.8,Math.max(1,ratio/camera.aspect))))
+ camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld()
+}
+function size(){
+ renderer.setPixelRatio(Math.min(1.75,devicePixelRatio))
+ renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;dirty=true
+}
+$('home').onclick=reset;$('view').onchange=reset
+window.addEventListener('resize',size)
+const ray=new T.Raycaster()
+canvas.onpointerdown=e=>{
+ unlock();canvas.setPointerCapture(e.pointerId)
+ drag={x:e.clientX,y:e.clientY,a:pan,b:tilt}
+}
+canvas.onpointermove=e=>{
+ if(!drag)return
+ const c=T.MathUtils.clamp,limit=[1,.52,1.78,.11,.21,.65,.52,.7][view]
+ pan=c(drag.a-(e.clientX-drag.x)*.004,-limit,limit)
+ tilt=c(drag.b+(e.clientY-drag.y)*.003,-.22,view<3?.42:.24)
+ dirty=true
+}
+canvas.onpointerup=e=>{
+ if(drag&&view>=5&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6){
+  ray.setFromCamera(new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),camera)
+  const hit=ray.intersectObjects(picks.filter(o=>bells[o.userData.id].tongue.parent.parent===rooms[view]),false)[0]
+  if(hit)toll(hit.object.userData.id)
+ }
+ drag=null
+}
+canvas.onlostpointercapture=canvas.onpointercancel=()=>drag=null
+canvas.onwheel=e=>{zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.48,1.28);dirty=true}
+const clock=new T.Clock()
+function renderMilan(){
+ requestAnimationFrame(renderMilan)
+ const dt=Math.min(.14,clock.getDelta())
+ time+=dt
+ while(program.length&&time>=program[0][0])toll(program.shift()[1])
+ for(const [i,b] of bells.entries()){
+  if(!b.t&&!dirty)continue
+  if(b.t){
+   const prev=b.t
+   b.t=Math.max(0,b.t-dt)
+   if(prev>.57&&b.t<=.57)sound?.strike(i)
+   const f=b.t>.57?1-Math.cos((.88-b.t)/.31*pi/2):Math.pow(b.t/.57,2)*Math.cos((.57-b.t)*8)
+   b.tongue.rotation.z=b.side*.38*f
+   b.button.classList.toggle('active',b.t>0)
+   dirty=true
+  }
+  const pos=b.tongue.localToWorld(new V(0,-.92,0)),end=new V(b.x-1.6,-1.25,0)
+  b.cable.position.copy(pos).lerp(end,.5);b.cable.scale.y=pos.distanceTo(end)
+  b.cable.quaternion.setFromUnitVectors(new V(0,1,0),end.sub(pos).normalize())
+ }
+ if(!program.length&&!bells.some(b=>b.t)&&($('auto').getAttribute('aria-pressed')==='true'||$('coronation').getAttribute('aria-pressed')==='true'))stop()
+ if(!dirty&&time>2)return
+ place();renderer.render(scene,camera);dirty=false
+}
+oak.userData.ready=rock.userData.ready=()=>dirty=true
+size();reset();renderMilan()

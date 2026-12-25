@@ -1,16 +1,17 @@
 'use strict'
 const T=THREE,pi=Math.PI,V=T.Vector3,$=id=>document.getElementById(id)
 const ertingen=new URLSearchParams(location.search).get('church')==='ertingen'
+const milan=new URLSearchParams(location.search).get('church')==='milan'
 const lagarde=new URLSearchParams(location.search).get('church')==='lagarde'
-$('site').value=lagarde?'lagarde':ertingen?'ertingen':'mieders'
+$('site').value=milan?'milan':lagarde?'lagarde':ertingen?'ertingen':'mieders'
 $('site').onchange=()=>{
  const next=new URL(location.href)
  next.searchParams.set('church',$('site').value)
- if(lagarde||$('site').value==='lagarde')next.searchParams.delete('view')
+ if(milan||lagarde||['milan','lagarde'].includes($('site').value))next.searchParams.delete('view')
  else next.searchParams.set('view',$('view').value)
  location.assign(next)
 }
-const canvas=document.querySelector('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:lagarde}),scene=new T.Scene(),camera=new T.PerspectiveCamera(39,1,.04,90)
+const canvas=document.querySelector('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:lagarde||milan}),scene=new T.Scene(),camera=new T.PerspectiveCamera(39,1,.04,90)
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 renderer.toneMapping=T.ACESFilmicToneMapping
@@ -41,7 +42,7 @@ function unlock(){
  if(!audio||audio.state==='closed'){
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
   audio=new (window.AudioContext||window.webkitAudioContext)()
-  sound=lagarde?carillonAudio(audio):bellAudio(audio)
+  sound=milan?milanAudio(audio):lagarde?carillonAudio(audio):bellAudio(audio)
   audio.onstatechange=()=>{$('enable').hidden=audio.state==='running'||document.hidden}
  }
  if(audio.state!=='running'){

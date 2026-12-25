@@ -116,3 +116,21 @@ Auto starts a single performance. Tap again to stop. Mieders uses a
 48-second sustained swing. Ertingen follows the two clock hammer runs and noon
 swing. Lagarde follows the staggered entries, full peal and upper strikes.
 Both start near the first strike. Timing and overlapping strikes are estimates.
+
+Duomo di Milano
+Choose Milan for the piazza, west façade, rooftop, nave, high altar and
+bell views. The three principal bells are fixed. Tap a bell or its name
+to move the clapper. A fourth, smaller bell can be played from Terrace bell.
+Auto and Coronation are original demonstrations, not historical performances.
+
+Principal bell diameters, names, dates, locations and nominal notes follow
+Federazione Campanari Ambrosiani, https://www.campanariambrosiani.org/duomo.php
+The terrace bell dimensions, support frames, architecture, piazza and city
+are artistic approximations. The sound combines retuned Lagarde strikes
+with modeled resonances and different reverberation for each viewpoint.
+It is not a recording of the Milan bells.
+
+Façade and chancel textures by Julian Lupyan, CC0 1.0, used on 3D surfaces.
+https://commons.wikimedia.org/wiki/File:Milan_Cathedral,_Fa%C3%A7ade,_2025.jpg
+https://commons.wikimedia.org/wiki/File:Chancel_and_Altar_of_Milan_Cathedral.jpg
+https://creativecommons.org/publicdomain/zero/1.0/
