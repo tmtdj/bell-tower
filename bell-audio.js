@@ -64,7 +64,11 @@ function bellAudio(ctx){
  shade.type='highshelf';shade.frequency.value=720
  const direct=ctx.createGain(),main=ctx.createDynamicsCompressor()
  main.threshold.value=-12;main.knee.value=6;main.ratio.value=5
- main.connect(ctx.destination)
+ if(ertingen){
+  const output=ctx.createGain()
+  output.gain.value=.78
+  main.connect(output).connect(ctx.destination)
+ }else main.connect(ctx.destination)
  bus.connect(delay).connect(shade).connect(direct).connect(main)
  // Sparse first reflections from beams and masonry, then a diffuse stereo tail.
  const room=ctx.createConvolver(),rate=ctx.sampleRate
@@ -101,7 +105,7 @@ function bellAudio(ctx){
   const vary=amount=>1+amount*(2*Math.random()-1)
   const hardness=vary(.16)
   const attack=(ertingen?[.0012,.0016,.003]:[.0011,.0045,.0017])[kind]/hardness
-  const strength=(ertingen?[.93,.98,1.24]:[.71,.95,1.65])[kind]*power*vary(.055)
+  const strength=(ertingen?[.70,.74,1.24]:[.71,.95,1.65])[kind]*power*vary(.055)
   const lowClock=ertingen&&kind===1
   const resonances=lowClock?lowClockModes:ertingen?barnModes:modes
   for(const [hz,life,split,...weights] of resonances){
@@ -112,7 +116,8 @@ function bellAudio(ctx){
    for(const dir of [-1,1]){
     const osc=ctx.createOscillator(),env=ctx.createGain()
     osc.frequency.value=(hz+dir*split*.5)*(ertingen?1:2**((kind===2?11:3)/12))
-    const peak=.087*strength*weights[lowClock?0:kind]*bright*(.5+dir*(.18+balance))
+    const rolloff=ertingen&&kind<2?1/Math.sqrt(1+(hz/2700)**4):1
+    const peak=.087*rolloff*strength*weights[lowClock?0:kind]*bright*(.5+dir*(.18+balance))
     env.gain.setValueAtTime(0,now)
     env.gain.linearRampToValueAtTime(peak,now+attack)
     env.gain.exponentialRampToValueAtTime(peak*.001,now+life)
@@ -123,7 +128,7 @@ function bellAudio(ctx){
   if(ertingen){
    const source=ctx.createBufferSource(),gain=ctx.createGain()
    source.buffer=impacts[kind<2?kind:side>0?2:3]
-   gain.gain.value=power
+   gain.gain.value=power*(kind<2?.24:1)
    source.connect(gain).connect(voice);source.start(now)
    return
   }

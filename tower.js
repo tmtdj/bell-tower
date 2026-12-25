@@ -1,36 +1,4 @@
 'use strict'
-const T=THREE,pi=Math.PI,V=T.Vector3,$=id=>document.getElementById(id)
-const ertingen=new URLSearchParams(location.search).get('church')==='ertingen'
-$('site').value=ertingen?'ertingen':'mieders'
-$('site').onchange=()=>{
- const next=new URL(location.href)
- next.searchParams.set('church',$('site').value)
- next.searchParams.set('view',$('view').value)
- location.assign(next)
-}
-const canvas=document.querySelector('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:false}),scene=new T.Scene(),camera=new T.PerspectiveCamera(39,1,.04,90)
-renderer.shadowMap.enabled=true
-renderer.shadowMap.type=T.PCFSoftShadowMap
-renderer.toneMapping=T.ACESFilmicToneMapping
-renderer.toneMappingExposure=1.04
-const loader=new T.TextureLoader()
-function tex(src,n=1,m=1){
- const t=loader.load(src,img=>img.userData.ready?.());t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(n,m);t.anisotropy=4;return t
-}
-const sky=tex(assets.sky),oak=tex(assets.wood),rock=tex(assets.stone,2,2)
-const relief=tex(reliefMap),valley=tex(mountains),foliage=tex(yew)
-scene.background=sky
-const env=daylight()
-scene.environment=env
-const {wood,iron,gold,stone,rope,red,bronze}=surfaces()
-function add(p,o,x=0,y=0,z=0){p.add(o);o.position.set(x,y,z);return o}
-function group(p,...xyz){return add(p,new T.Group(),...xyz)}
-function mesh(p,g,m,...xyz){let o=add(p,new T.Mesh(g,m),...xyz);o.castShadow=o.receiveShadow=true;return o}
-function box(p,m,x,y,z,w,h,d){return mesh(p,beamGeometry(w,h,d,m),m,x,y,z)}
-function cyl(p,m,x,y,z,r,h,n=32){return mesh(p,new T.CylinderGeometry(r,r,h,n),m,x,y,z)}
-function hoop(p,m,x,y,z,r,s){return mesh(p,new T.TorusGeometry(r,s,12,120),m,x,y,z)}
-function ball(p,m,x,y,z,r){return mesh(p,new T.SphereGeometry(r,32,20),m,x,y,z)}
-function axle(p,m,x,y,z,r,h,n){let o=cyl(p,m,x,y,z,r,h,n);o.rotation.z=pi/2;return o}
 const sun=add(scene,new T.DirectionalLight(0xffdca0,9.5),-1.85,2.35,-5)
 sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-3,right:3,bottom:-3,top:3,near:.1,far:14});sun.shadow.mapSize.set(1536,1536);sun.shadow.normalBias=.004;sun.shadow.bias=-.00015
 add(scene,new T.HemisphereLight(0xc3d3ee,0x755847,.19))
@@ -213,11 +181,7 @@ for(let s of [-1,1])for(let i=0;i<3;i++)cyl(grip,rope,0,s*(.37+.018*i),0,.054-i*
 box(scene,wood,-1.36,-2.65,0,.66,.32,1.22)
 }
 const arms=ertingen?[smallHammer(-1),smallHammer(1)]:[makeHammer(-.27,1),makeHammer(.27,.86)]
-let audio,sound,strikes=0
-function unlock(){
- if(!audio){audio=new AudioContext();sound=bellAudio(audio)}
- if(audio.state==='suspended')audio.resume()
-}
+let strikes=0
 function chime(kind,power,side){
  strikes++
  sound?.strike(kind,power,side)
