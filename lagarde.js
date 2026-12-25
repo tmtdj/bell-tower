@@ -319,6 +319,9 @@ const spectra={
  5:[327.8,654,785.2,982,1312],
  8:[391.4,775.6,933.6,1182,1557,1992.6,2329,3213.4]
 }
+// Use one tuning reference for the fixed keyboard. Scale the measured
+// resonances together with the recording so the two layers stay in tune.
+const keyboardSteps={3:0,6:5,7:6,8:7,9:8,10:9,11:10,12:11,13:12,14:14,15:16,16:17,17:18,18:19}
 function carillonAudio(ctx){
  const samples=(typeof lagardeStrikes!=="undefined"?lagardeStrikes:[]).map(encoded=>{
   const raw=atob(encoded),buf=ctx.createBuffer(1,raw.length/2,22050)
@@ -351,24 +354,33 @@ function carillonAudio(ctx){
  return {hit(b,power,hammer=-1){
   const voice=ctx.createStereoPanner();voice.pan.value=b.x*.13;voice.connect(master);voice.connect(space)
   const t=ctx.currentTime,life=Math.sqrt(550/b.hz)
+  const fixedBell=keyboardSteps[b.i]!==undefined
+  const pitch=fixedBell?519.2*2**(keyboardSteps[b.i]/12):spectra[b.i][1]
   // The actual impact and early decay carry most of the sound. Quiet
   // longer modes keep each bell's own tuning as the recorded strike fades.
   if(samples.length){
    const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),level=ctx.createGain()
    const sample=[2,0,1,1,3,3][b.i]??1
    source.buffer=samples[sample]
-   source.playbackRate.value=(spectra[b.i]?.[1]??b.hz)/[438.2,519.2,389.8,583.2][sample]
+   source.playbackRate.value=pitch/[438.2,519.2,389.8,583.2][sample]
    filter.type='lowpass'
    filter.frequency.value=hammer===0?b.hz*3.1:hammer===1?9500:6100
    filter.Q.value=-3
-   level.gain.value=(hammer===0?.37:.32)*power*(.96+.08*Math.random())
-   source.connect(filter).connect(level).connect(voice)
+   level.gain.value=(fixedBell?.285:hammer===0?.37:.32)*power
+   if(fixedBell){
+    // Tame the recording's loud tierce so the strike note is easy to hear.
+    const tierce=ctx.createBiquadFilter()
+    tierce.type='peaking';tierce.frequency.value=pitch*623.8/519.2
+    tierce.Q.value=9;tierce.gain.value=-9
+    source.connect(tierce).connect(filter)
+   }else source.connect(filter)
+   filter.connect(level).connect(voice)
    source.start(t)
   }
   for(const [k,[ratio,amp,time]] of [[.5,1.1,10],[1,1.15,8],[1.189,.71,5],[1.5,.28,4],[1.986,1,3.8],[2.67,.38,2.4],[3.02,.36,1.6],[4.06,.22,.95],[5.41,.13,.42],[6.68,.083,.23]].entries()){
-   const hz=spectra[b.i]?.[k]??b.hz*ratio
+   const hz=fixedBell?(spectra[3][k]/519.2)*pitch:spectra[b.i]?.[k]??b.hz*ratio
    const color=hammer===0?Math.max(.18,1.42-.21*k):hammer===1?.59+.18*k:1
-   const accent=[1,3,4].includes(b.i)&&k===6?2.45:k===2?1.26:1
+   const accent=fixedBell?(k===1?2.45:k===0?3.5:.38):[1,3,4].includes(b.i)&&k===6?2.45:k===2?1.26:1
 
     const osc=ctx.createOscillator(),gain=ctx.createGain(),end=t+time*life
     osc.frequency.value=hz
@@ -422,21 +434,12 @@ const coronation=button($('programs'),'coronation','Coronation',()=>{
  unlock()
  if(peal.length){endPeal();return}
  if(autoTime!==null)stopAuto()
- // Original change ringing. Alternate pairs trade places between rounds.
- const row=pealBells.slice()
+ // Four identical descending rounds with a breath after the tenor.
  elapsed=0
- let at=0
- for(let round=0;round<6;round++){
-  for(const i of row){
-   peal.push({i,at})
-   at+=round===0?.36:round===5?.31:.235
-  }
-  at+=.22
-  for(let j=round%2;j+1<row.length;j+=2){
-   const temp=row[j];row[j]=row[j+1];row[j+1]=temp
-  }
+ const beat=.57
+ for(let round=0;round<4;round++){
+  pealBells.forEach((i,j)=>peal.push({i,at:(round*8+j)*beat}))
  }
- pealBells.forEach((i,j)=>peal.push({i,at:at+j*.16}))
  coronation.textContent='Stop coronation'
  coronation.setAttribute('aria-pressed','true')
  dirty=true

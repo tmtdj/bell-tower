@@ -95,7 +95,8 @@ Tap a lower bell or note to select and push it. Tap again to build speed.
 Push adds momentum to the selected bell. Swipe for a directional push.
 Push all adds one push to each. Let them coast or use Stop all to brake.
 Hammer I (dark) and II (bright) strike the selected bell on its upright pass.
-Tap Coronation for a ceremonial peal on the seven upper arch bells.
+Tap Coronation for four identical descending rounds on the seven upper arch bells.
+Fixed bells use a shared tuning reference based on the recorded Do4.
 Tap again to cancel or tap a fixed upper bell for a single strike.
 The audio uses four individual strikes from the supplied video, retuned and
 layered with quieter synthesized resonances. Both hammers share the bell's
