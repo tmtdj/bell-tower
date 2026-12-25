@@ -1,7 +1,7 @@
 // Merge geometry only within the same rigid body. Each batch has a single
 // previous transform, so the wheel, clapper, hammers and rope can move independently.
 function batches(){
- const roots=new Set([scene,...walls,swing,tongue,grip,...arms])
+ const roots=new Set([scene,shaft,exterior,...walls,swing,tongue,grip,...arms])
  const list=[]
  scene.updateMatrixWorld(true)
  for(const root of roots){
@@ -48,7 +48,7 @@ function localProbe(){
  const target=new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType})
  const capture=new T.CubeCamera(.08,18,target)
  capture.position.y=-1.05
- const hidden=[swing,...arms,grip]
+ const hidden=[swing,...arms,grip,shaft,exterior]
  hidden.forEach(o=>o.visible=false)
  const saved=walls.map(w=>w.visible)
  walls.forEach(w=>w.visible=true)
@@ -83,14 +83,14 @@ function buildPipeline(){
  if(buffer){buffer.texture[1].minFilter=buffer.texture[1].magFilter=T.NearestFilter}
  let hist=new T.WebGLRenderTarget(1,1,opts),resolved=hist.clone(),glow=hist.clone(),blur=hist.clone()
  const uni={}
- for(const key of ['colorTex','velTex','historyTex','glowTex','shaftTex','worldRay','lightMatrix','eye','flash','skyTex','px','shift','skyUV','weight','shutter','phase','focus'])uni[key]={value:null}
+ for(const key of ['outdoors','colorTex','velTex','historyTex','glowTex','shaftTex','worldRay','lightMatrix','eye','flash','skyTex','px','shift','skyUV','weight','shutter','phase','focus'])uni[key]={value:null}
  const fullscreen=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const quad=mesh(fullscreen,new T.PlaneGeometry(2,2),null);quad.frustumCulled=false
  function pass(code){
   const m=new T.ShaderMaterial({uniforms:uni,depthWrite:false,depthTest:false,
    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
    fragmentShader:`varying vec2 v;
-   uniform mat4 worldRay,lightMatrix; uniform vec3 eye; uniform float flash; uniform sampler2D shaftTex; uniform sampler2D colorTex,velTex,historyTex,glowTex,skyTex;
+   uniform mat4 worldRay,lightMatrix; uniform vec3 eye; uniform float outdoors,flash; uniform sampler2D shaftTex; uniform sampler2D colorTex,velTex,historyTex,glowTex,skyTex;
    uniform vec2 px,shift,focus;uniform vec4 skyUV;
    uniform float weight,shutter,phase;
    `+code})
@@ -122,6 +122,10 @@ function buildPipeline(){
   vec4 c=texture2D(colorTex,uv);
   if(c.a<.5){
    vec3 sky=texture2D(skyTex,uv*skyUV.xy+skyUV.zw).rgb*1.63;
+   if(outdoors>.5){
+     float cloud=dot(sky,vec3(.21,.72,.07));
+     sky=mix(vec3(.74,.805,.85),vec3(.96,.97,.94),clamp(cloud*.36+.25*v.y,0.,1.));
+   }
    if(flash>0.){
     float line=.245+.075*uv.y+.018*sin(uv.y*63.)+.006*sin(uv.y*200.)+.002*sin(uv.y*550.);
     float d=abs(uv.x-line);
@@ -154,11 +158,11 @@ function buildPipeline(){
    }
    float shade=exp(-occ*.145);
    c*=shade;lo*=.55;
-   float haze=1.-exp(-.013*max(0.,z-1./focus.y));
-   vec3 fog=vec3(.27,.295,.33)*haze;
+   float haze=outdoors>.5?.14:1.-exp(-.013*max(0.,z-1./focus.y));
+   vec3 fog=mix(vec3(.27,.295,.33),vec3(.71,.81,.94),outdoors)*haze;
    c=c*(1.-haze)+fog;hi+=fog;lo*=1.-haze;
   }
-  vec3 light=texture2D(glowTex,v).r*mix(vec3(.139,.086,.041),vec3(.18,.28,.52),flash);
+  vec3 light=(1.-outdoors)*texture2D(glowTex,v).r*mix(vec3(.139,.086,.041),vec3(.18,.28,.52),flash);
   c+=light;lo+=light*.75;hi+=light*1.25;
   vec2 old=v-m.xy+shift;
   vec4 hist=texture2D(historyTex,old);
@@ -223,7 +227,8 @@ function buildPipeline(){
    if(advanced){localProbe();objects.forEach(motionOutput)}
    ready=true
   }
-  const state=[storm,angle.toFixed(5),clap.toFixed(5),...timers,yaw,pitch,zoom,innerWidth,innerHeight].join(',')
+  if(draw.lastCut!==cameraCut){frameID=0;draw.lastCut=cameraCut}
+  const state=[cameraCut,storm,angle.toFixed(5),clap.toFixed(5),...timers,yaw,pitch,zoom,innerWidth,innerHeight].join(',')
   still=state===old?still+1:0;old=state
   if(still>9)return
   if(!advanced){renderer.render(scene,camera);return}
@@ -255,7 +260,7 @@ function buildPipeline(){
   uni.phase.value=(frameID%32)*1.21;uni.weight.value=frameID?Math.min(frameID/(frameID+1),still?.86:.72):0
   const distance=camera.position.distanceTo(new V(0,-1,0))
   uni.focus.value=new T.Vector2(distance,1/(distance-2.4))
-  uni.flash.value=storm
+  uni.flash.value=storm;uni.outdoors.value=exterior.visible?1:0
   uni.shaftTex.value=sun.shadow.map.texture;uni.lightMatrix.value=sun.shadow.matrix
   uni.eye.value=camera.position
   uni.worldRay.value=new T.Matrix4().multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse)

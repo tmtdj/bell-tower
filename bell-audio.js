@@ -1,11 +1,11 @@
 // One bronze shell. Each row gives frequency, approximate 60 dB decay time,
 // doublet separation, then excitation by hammer I, hammer II and the clapper.
 const modes=[
- [98.6,15,.31, .48,.22,.63],
- [196.2,11,.54, .93,.54,.73],
- [234.8,12,.73, .67,.64,.98],
+ [98.6,15,.31, .48,1.68,.63],
+ [196.2,11,.54, .93,.58,.73],
+ [234.8,12,.73, .67,.33,.98],
  [294.9,6,.94, .24,.32,.28],
- [392.4,8,1.08, .84,1,.91],
+ [392.4,8,1.08, .84,.32,.91],
  [522.3,4,1.8, .14,.27,.12],
  [588.6,5,1.46, .38,.76,.56],
  [805.7,4.4,2.1, .32,.82,.39],
@@ -61,10 +61,12 @@ function bellAudio(ctx){
   // Vary the contact and the mixture of modes, keeping the casting in tune.
   const vary=amount=>1+amount*(2*Math.random()-1)
   const hardness=vary(.16)
-  const attack=[.003,.00085,.0017][kind]/hardness
-  const strength=[.79,.65,1][kind]*power*vary(.055)
+  const attack=[.003,.0045,.0017][kind]/hardness
+  const strength=[.79,.95,1][kind]*power*vary(.055)
   for(const [hz,life,split,...weights] of modes){
-   const bright=(hz>500?(.36+.64*power)*hardness:1)*vary(.085)
+   // A heavier, softer second hammer favours the octave-low hum.
+   const damping=kind===1 && hz>500 ? .14 : 1
+   const bright=damping*(hz>500?(.36+.64*power)*hardness:1)*vary(.085)
    const balance=(kind===2?side:kind?1:-1)*.14*Math.sin(hz*.09)*vary(.22)
    for(const dir of [-1,1]){
     const osc=ctx.createOscillator(),env=ctx.createGain()
@@ -80,12 +82,12 @@ function bellAudio(ctx){
   // Short, non-pitched contact sound. The heavier internal striker has a
   // lower knock, the small outside hammer a harder metal tick.
   const source=ctx.createBufferSource(),buf=ctx.createBuffer(1,Math.floor(rate*.105),rate)
-  const data=buf.getChannelData(0),cut=[1700,5300,940][kind]*hardness,decay=[145,235,96][kind]*vary(.14)
+  const data=buf.getChannelData(0),cut=[1700,640,940][kind]*hardness,decay=[145,235,96][kind]*vary(.14)
   let low=0
   for(let n=0;n<data.length;n++){
    let t=n/rate
    low+=(1-Math.exp(-2*Math.PI*cut/rate))*(Math.random()*2-1-low)
-   data[n]=strength*(low*.25*Math.exp(-decay*t)+.115*Math.sin(2*Math.PI*[325,840,182][kind]*t)*Math.exp(-decay*.76*t))
+   data[n]=strength*(low*.25*Math.exp(-decay*t)+.115*Math.sin(2*Math.PI*[325,137,182][kind]*t)*Math.exp(-decay*.76*t))
   }
   source.buffer=buf;source.connect(voice);source.start(now)
  }

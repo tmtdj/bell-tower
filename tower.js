@@ -27,6 +27,118 @@ sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-3,right:3,bottom:-3,t
 add(scene,new T.HemisphereLight(0xc3d3ee,0x755847,.19))
 add(scene,new T.DirectionalLight(0xffedce,1.72),3,1.15,3.8)
 // Stone arcade
+// Ten 3.584 m storeys. The uppermost is the open belfry.
+// All dimensions use the same 0.56 m scene unit as the bell.
+const floorY=3-10*6.4,eyeY=floorY+2.85
+const shaft=group(scene),exterior=group(scene)
+const slate=new T.MeshStandardMaterial({color:0x434751,roughness:.86,normalMap:iron.normalMap,normalScale:new T.Vector2(.29,.29)})
+const lime=new T.MeshStandardMaterial({color:0xf3efe4,roughness:.95,normalMap:iron.normalMap,normalScale:new T.Vector2(.08,.08)})
+const quoin=new T.MeshStandardMaterial({color:0xc2bbb0,roughness:.97})
+const snow=new T.MeshStandardMaterial({color:0xebeef3,roughness:.92})
+const louvre=new T.MeshStandardMaterial({color:0x181b1c,roughness:.91})
+const trim=stone.clone();trim.color.setHex(0xe4d2aa)
+const door=wood.clone();door.color.setHex(0x584137)
+for(let side=0;side<4;side++){
+ const bay=group(shaft),facade=group(exterior)
+ facade.rotation.y=bay.rotation.y=side*pi/2
+ for(let level=0;level<9;level++){
+  const y=-3.4-level*6.4,bottom=y-6.4
+  const entrance=level===8&&side===2
+  const width=entrance?2.45:.73,height=entrance?4.05:2.55
+  const sill=bottom+(entrance?0:1.55)
+  // Deep reveals in the wall leave real openings for daylight.
+  if(level>0){
+   for(const s of [-1,1]){
+    box(bay,stone,s*(2+width/4),y-3.2,-4,4-width/2,6.42,.55)
+    box(facade,trim,s*(width/2+.1),sill+height/2,-4.32,.19,height,.25)
+   }
+   if(!entrance)box(bay,stone,0,bottom+.775,-4,width,1.56,.55)
+   const lintel=y-sill-height
+   box(bay,stone,0,y-lintel/2,-4,width,lintel+.01,.55)
+   for(let h of [sill,sill+height])box(facade,trim,0,h,-4.34,width+.64,.18,.4)
+   if(entrance){
+    for(let n=0;n<10;n++)box(bay,door,(n-4.5)*.245,sill+2,-4.16,4.04,.24,.14).rotation.z=pi/2
+    for(let n of [1,3])box(facade,iron,0,sill+n,-4.26,width,.1,.07)
+   }else{
+    box(bay,iron,0,sill+height/2,-4,.048,height,.05)
+    box(bay,iron,0,sill+height*.56,-4,width,.06,.05)
+   }
+  }else box(bay,stone,0,-8.92,-4,8,1.82,.55)
+  // Timber ring beams with knee braces and an open rope well.
+  box(bay,wood,0,y,-3.04,7.44,.32,.28)
+  box(bay,wood,0,y+.19,-3.32,7.48,.10,.76)
+  for(const x of [-2.95,2.95]){
+   box(bay,wood,x,y-3.2,-3.1,6.42,.22,.23).rotation.z=pi/2
+   box(bay,wood,x*.8,y-.68,-3.04,1.81,.16,.17).rotation.z=Math.sign(x)*-.79
+   box(bay,iron,x,y-.22,-3.03,.27,.39,.29)
+   cyl(bay,iron,x,y-.24,-2.86,.058,.07,6).rotation.x=pi/2
+  }
+  if(side===3){
+   for(const x of [-.42,.42])box(bay,wood,x,y-3.2,-2.77,6.42,.1,.11).rotation.z=pi/2
+   for(let j=0;j<16;j++)box(bay,wood,0,y-j*.4,-2.76,.86,.066,.075)
+  }
+  // Pale lime render, interrupted by real window and door recesses.
+  if(level>0){
+   for(const s of [-1,1])box(facade,lime,s*(2.18+width/4),y-3.2,-4.32,4.36-width/2,6.41,.10)
+   if(!entrance)box(facade,lime,0,bottom+.775,-4.32,width,1.56,.10)
+   box(facade,lime,0,(y+sill+height)/2,-4.32,width,y-sill-height,.10)
+  }
+ }
+ // The belfry and each attic gable have paired round-headed louvres.
+ box(facade,lime,0,-3.38,-4.32,8.74,12.88,.11)
+ const triangle=new T.BufferGeometry()
+ triangle.setAttribute('position',new T.Float32BufferAttribute([-4.4,3,-4.39,0,11.8,-4.39,4.4,3,-4.39],3))
+ triangle.setAttribute('uv',new T.Float32BufferAttribute([0,0,.5,1,1,0],2))
+ triangle.setIndex([0,1,2]);triangle.computeVertexNormals()
+ mesh(facade,triangle,lime)
+ for(const s of [-1,1]){
+  for(let n=0;n<106;n++){
+   const w=n%2?.46:.79
+   box(facade,quoin,s*(4.38-w/2),2.71-n*.6,-4.395,w,.57,.07)
+  }
+  const verge=box(facade,slate,s*2.24,7.23,-4.46,.24,10.22,.32)
+  verge.rotation.z=s*.466
+  const ridge=box(facade,snow,s*2.34,7.28,-4.49,.07,10.21,.34)
+  ridge.rotation.z=s*.466
+  for(const [y,r,h] of [[-1.6,.797,2.77],[4.36,.511,1.63]]){
+   const x=s*(r+.048)
+   const frame=group(facade,x,y,-4.44)
+   box(frame,louvre,0,h/2,0,r*2,h,.11)
+   cyl(frame,louvre,0,h,0,r,.12,40).rotation.x=pi/2
+   for(let j=0;j<h+r-.06;j+=.145){
+    const w=j<h?r:Math.sqrt(r*r-(j-h)**2)
+    box(frame,slate,0,j,-.088,2*w,.065,.09).rotation.x=.32
+   }
+   box(frame,trim,0,-.045,0,r*2+.23,.12,.41)
+  }
+ }
+}
+cyl(shaft,rope,1.66,(-6+floorY)/2,1.326,.024,-floorY-6)
+box(exterior,stone,0,floorY-.36,0,10.6,.72,10.6)
+box(exterior,snow,0,floorY-1,0,410,1,410)
+for(let i=0;i<4;i++)box(exterior,trim,0,floorY-.14*i,5.3+i*.42,3.5,.18,.63)
+// Four gables transition to an eight-sided needle spire.
+function taper(y,bottom,top,h,sides){
+ const roof=mesh(exterior,new T.CylinderGeometry(top,bottom,h,sides),slate,0,y+h/2,0)
+ roof.rotation.y=pi/sides
+}
+taper(3,6.18,4.03,8.8,4)
+taper(10,4.22,3.7,3,8)
+taper(13,3.7,.058,35.6,8)
+for(let k=0;k<8;k++){
+ const rib=group(exterior);rib.rotation.y=k*pi/4+pi/8
+ box(rib,slate,1.884,30.8,0,.047,35.8,.047).rotation.z=.102
+}
+for(let k=0;k<4;k++){
+ const g=group(exterior);g.rotation.y=k*pi/2
+ cyl(g,slate,2.94,11.64,2.94,.075,1.44)
+ ball(g,slate,2.94,12.35,2.94,.12)
+}
+ball(exterior,gold,0,48.73,0,.45)
+cyl(exterior,iron,0,50.83,0,.069,4.18)
+box(exterior,iron,0,51.25,0,1.74,.116,.12)
+for(const x of [-.87,.87])ball(exterior,iron,x,51.25,0,.119)
+ball(exterior,iron,0,52.92,0,.135)
 const walls=[]
 for(let i=0;i<4;i++){
  let wall=group(scene);walls.push(wall);wall.rotation.y=i*pi/2
@@ -44,7 +156,7 @@ for(let i=0;i<4;i++){
  box(wall,stone,0,3,-4,4.2,1.1,.55)
 }
 for(let s of [-1,1]){
- for(let i=-6;i<=6;i++)box(scene,wood,0,(s>0?3:-7.9),i*.64,8,.1,.633)
+ for(let i=-6;i<=6;i++)box(scene,wood,0,(s>0?3:floorY),i*.64,8,.1,.633)
  let x=s<0?-1.68:1.22
  box(scene,wood,x,-1.42,0,3.15,.24,.31).rotation.z=pi/2
  for(let t of [-1,1]){
@@ -226,8 +338,48 @@ function step(dt){
   timers[i]=Math.max(0,t-dt)
  })
 }
-let yaw=-.22,pitch=-.335,zoom=1
-$('home').onclick=()=>{yaw=.42;pitch=-.205;zoom=1}
+// Orbit centre, distance and field of view are independent of the physics.
+const views={
+ belfry:{yaw:-.22,pitch:-.335,x:.39,y:1.15,r:5.65,fov:39},
+ hammers:{yaw:.53,pitch:.085,x:-.8,y:1.55,r:3.85,fov:40},
+ wheel:{yaw:.88,pitch:-.15,x:.91,y:.55,r:5.5,fov:43},
+ under:{yaw:-.17,pitch:-1.28,x:0,y:1.1,r:3.38,fov:56},
+ floor:{yaw:0,pitch:-1.53,fov:29},
+ outside:{yaw:.32,pitch:.035,x:0,y:9,r:167,fov:54},
+ spire:{yaw:.145,pitch:-.117,x:0,y:-22,r:135,fov:33}
+}
+let view,yaw,pitch,zoom,cameraCut=0
+function selectView(){
+ view=views[$('view').value]
+ yaw=view.yaw;pitch=view.pitch;zoom=1;cameraCut++
+}
+const requestedView=new URLSearchParams(location.search).get('view')
+if(Object.hasOwn(views,requestedView))$('view').value=requestedView
+$('view').onchange=selectView
+$('home').onclick=selectView
+selectView()
+function placeCamera(){
+ const aspect=camera.aspect,wide=view===views.belfry
+ exterior.visible=view===views.outside||view===views.spire
+ shaft.visible=view===views.floor||exterior.visible
+ camera.far=exterior.visible?420:90
+ if(view===views.floor){
+  // Stay at standing eye height. Zoom changes the lens, not the height.
+  camera.fov=(aspect<.8?43:32)*zoom
+  camera.updateProjectionMatrix()
+  camera.position.set(.56,eyeY,2.52)
+  camera.lookAt(.56-Math.sin(yaw)*Math.cos(pitch),eyeY-Math.sin(pitch),2.52-Math.cos(yaw)*Math.cos(pitch))
+  camera.updateMatrixWorld()
+  return
+ }
+ const y=wide?Math.min(2.62,.92/aspect+.57):view.y
+ let r=zoom*(wide?Math.max(5.65,5.95/aspect):view.r)
+ if(!exterior.visible&&pitch<-.7)r=Math.min(r,(7.48-y)/-Math.sin(pitch))
+ const fov=wide?view.fov:Math.min(91,view.fov*Math.max(1,Math.sqrt(.99/aspect)))
+ camera.fov=exterior.visible?view.fov:fov;camera.updateProjectionMatrix()
+ camera.position.set(view.x+r*Math.sin(yaw)*Math.cos(pitch),r*Math.sin(pitch)-y,r*Math.cos(yaw)*Math.cos(pitch))
+ camera.lookAt(view.x,-y,0);camera.updateMatrixWorld()
+}
 const flashLight=add(scene,new T.DirectionalLight(0xb9d8ff,0),-1,2,-4)
 let boltTime=-10000,storm=0
 $('bolt').onclick=()=>{
@@ -245,10 +397,11 @@ function project(y){return new V(1.66,y,1.326).project(camera)}
 for(const el of [canvas,pull]){
  el.onpointerdown=e=>{
   if(drag||e.button!==0)return
-  const pt=project(0),end=project(-5)
-  const u=(1-2*e.clientY/innerHeight-pt.y)/(end.y-pt.y)
-  const lineX=pt.x+u*(end.x-pt.x)
-  const rope=el===pull||(Math.abs(e.clientX-(1+lineX)*innerWidth/2)<34&&u>=0&&u<=1.2)
+  const pt=project(0),end=project(view===views.floor?eyeY+.5:-5)
+  const dx=(end.x-pt.x)*innerWidth/2,dy=(pt.y-end.y)*innerHeight/2
+  const x=e.clientX-(1+pt.x)*innerWidth/2,y=e.clientY-(1-pt.y)*innerHeight/2
+  const u=T.MathUtils.clamp((x*dx+y*dy)/Math.max(1,dx*dx+dy*dy),0,1)
+  const rope=el===pull||Math.hypot(x-u*dx,y-u*dy)<30
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,rope}
   el.setPointerCapture(e.pointerId)
   if(rope)beginPull()
@@ -256,7 +409,7 @@ for(const el of [canvas,pull]){
  el.onpointermove=e=>{
   if(!drag||drag.id!==e.pointerId||drag.rope)return
   yaw-=(e.clientX-drag.x)*.006
-  pitch=T.MathUtils.clamp(pitch+(e.clientY-drag.y)*.005,-1.25,.48)
+  pitch=T.MathUtils.clamp(pitch+(e.clientY-drag.y)*(view===views.floor?.0015:.005),exterior.visible?-.24:-1.566,.48)
   drag.x=e.clientX;drag.y=e.clientY
  }
  el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{
@@ -280,7 +433,7 @@ function frame(){
  while(dt>0){let s=Math.min(dt,1/180);step(s);dt-=s}
  sound?.move(angle,Math.cos(yaw)*Math.cos(pitch),undefined,-Math.sin(pitch))
  swing.rotation.x=angle;tongue.rotation.x=clap-angle
- grip.position.y=T.MathUtils.clamp(-(camera.aspect<.8?3.16:1.88)-angle*1.326,-4.3,-.39)
+ grip.position.y=view===views.floor?eyeY+8-angle*1.326:T.MathUtils.clamp(-(camera.aspect<.8?3.16:1.88)-angle*1.326,-4.3,-.39)
  let moving=energy()>.01||brake||pulling
  arms.forEach((g,i)=>{
  let t=timers[i]
@@ -299,20 +452,18 @@ function frame(){
  contact[i]=false
  buttons[i].disabled=t>0
  })
- let target=Math.min(2.62,.92/camera.aspect+.57)
- let r=zoom*Math.max(5.65,5.95/camera.aspect)
- camera.position.set(r*Math.sin(yaw)*Math.cos(pitch)+.39,r*Math.sin(pitch)-target,r*Math.cos(yaw)*Math.cos(pitch))
- camera.lookAt(.39,-target,0);camera.updateMatrixWorld()
- walls.forEach((wall,i)=>wall.visible=camera.position.dot(new V(-Math.sin(i*pi/2),0,-Math.cos(i*pi/2)))<3.45)
+ placeCamera()
+ walls.forEach((wall,i)=>wall.visible=exterior.visible||camera.position.dot(new V(-Math.sin(i*pi/2),0,-Math.cos(i*pi/2)))<3.45)
  const age=(performance.now()-boltTime)/1000
  storm=age<1.6?Math.min(age*18,1)*Math.exp(-2.95*age):0
  flashLight.intensity=storm*23
- sun.intensity=9.5*(1-storm)
+ sun.intensity=(exterior.visible?1.1:9.5)*(1-storm)
+ scene.environmentIntensity=exterior.visible?.33:1
  pipeline()
  // The grip travels with the wheel but the target stays put between pulls.
  const pt=project(camera.aspect<.8?-3.16:-1.88)
- pull.style.left=T.MathUtils.clamp((1+pt.x)*innerWidth/2,61,innerWidth-61)+'px'
- pull.style.top=T.MathUtils.clamp((1-pt.y)*innerHeight/2,110,innerHeight-147)+'px'
+ pull.style.left=(view===views.belfry?T.MathUtils.clamp((1+pt.x)*innerWidth/2,61,innerWidth-61):innerWidth-70)+'px'
+ pull.style.top=T.MathUtils.clamp(view===views.belfry?(1-pt.y)*innerHeight/2:innerHeight*.69,110,innerHeight-147)+'px'
  pull.classList.toggle('active',pulling)
  pull.classList.toggle('against',opposing)
  $('fill').style.transform='scaleX('+effort+')'
