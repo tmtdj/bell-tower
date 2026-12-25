@@ -38,11 +38,11 @@ const lime=grain(0xe4c28c,.58,1.25),tile=grain(0xa34b2c,1,.95),grass=grain(0x909
 const brick=[0xbf7046,0xc88961,0xa85c39,0xd18f64].map(c=>mat(c))
 const steel=mat(0x4d382b,.58),patina=mat(0x635749),trim=mat(0xd0a76c)
 bronze.color.setHex(0xb9c9d6);bronze.metalness=.68
-const sun=add(scene,new T.DirectionalLight(0xffe6c6,2.7),-6,9,10)
+const sun=add(scene,new T.DirectionalLight(0xffdca9,2.7),-10,6,7)
 sun.castShadow=true;sun.shadow.mapSize.set(1536,1536)
 Object.assign(sun.shadow.camera,{left:-8,right:8,top:9,bottom:-8,near:.1,far:38})
 sun.shadow.normalBias=.009;sun.shadow.bias=-.0002;sun.shadow.camera.updateProjectionMatrix()
-add(scene,new T.HemisphereLight(0xeaf4ff,0xb59a7d,.65))
+add(scene,new T.HemisphereLight(0xeaf4ff,0xb59a7d,.38))
 scene.fog=new T.FogExp2(0xb6c4cf,.0047)
 scene.background=new T.Color(0xc6d4db)
 const skyDome=mesh(scene,new T.SphereGeometry(558,32,20),new T.ShaderMaterial({
@@ -557,6 +557,8 @@ function place(){
  if(!outside)yaw=clamp(yaw,-1.02,1.02)
  const ratio=[.88,1.65,1.2,.83,1.26][+$('view').value]
  const d=r*zoom*Math.max(1,ratio/camera.aspect)*(innerHeight<501?1.12:1)
+ // Clear nearby roofs when orbiting the village at low elevation.
+ if(outside)pitch=Math.max(pitch,Math.asin(Math.min(.55,14/d)))
  camera.fov=fov;camera.updateProjectionMatrix()
  // Reserve room for the instrument controls beneath the gallery.
  if(camera.aspect>1){
@@ -640,7 +642,7 @@ function frame(){
   bells.forEach(b=>advance(b,step));dt-=step
  }
  for(const i of rotating)bells[i].button.classList.toggle('spinning',bells[i].run)
- flash=Math.max(0,flash-.052);sun.intensity=2.7+flash*9
+ flash=Math.max(0,flash-.052);sun.intensity=3.45+flash*9
  place();drawLagarde(true)
 }
 foliage.userData.ready=()=>{dirty=true}

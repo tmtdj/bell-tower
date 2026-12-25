@@ -83,9 +83,10 @@ body.milan h1{font-size:clamp(24px,6vw,46px)}
  #credits{top:calc(var(--top) + 48px)}
  #enable{top:calc(var(--top) + 48px)}
 }
+#hint{display:none!important}
 </style>
 <canvas></canvas><main><h1>Mieders Bells</h1>
-<select id="site" aria-label="Bell location"><option value="mieders">Mieders</option><option value="ertingen">Ertingen</option><option value="lagarde">Lagarde</option><option value="milan">Milan</option></select>
+<select id="site" aria-label="Bell location"><option value="mieders">Mieders</option><option value="ertingen">Ertingen</option><option value="lagarde">Lagarde</option><option value="milan">Milan</option><option value="valletta">Valletta</option></select>
 <select id="view" aria-label="Camera view">
 <option value="belfry">Belfry</option><option value="hammers">Hammer side</option>
 <option value="wheel">Wheel side</option><option value="under">Under the bell</option>
@@ -95,9 +96,9 @@ body.milan h1{font-size:clamp(24px,6vw,46px)}
 <div id="hint">Hold the rope to pull · Drag the scene to orbit</div>
 <nav><button id="one">Hammer I</button><button id="two">Hammer II</button><button id="ring">Ring now</button><button id="stop">Brake</button></nav></main>
 <details id="credits" hidden><summary aria-label="Map attribution" title="Map attribution">ⓘ</summary><a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · Land Tirol</a></details>
-<script src="three.min.js"></script><script src="assets.js"></script><script src="bell-audio.js?v=11"></script><script src="light.js"></script><script src="surfaces.js?v=9"></script><script src="hammers.js?v=3"></script><script src="render.js?v=16"></script><script src="alpine.js"></script><script src="terrain.js?v=9"></script><script src="village.js?v=9"></script><script src="church.js?v=9"></script><script src="sanctuary.js?v=9"></script><script src="nave.js?v=9"></script><script src="ertingen.js?v=9"></script><script src="lauragais.js?v=11"></script><script src="common.js?v=17"></script><script>
+<script src="three.min.js"></script><script src="assets.js"></script><script src="bell-audio.js?v=11"></script><script src="light.js"></script><script src="surfaces.js?v=9"></script><script src="hammers.js?v=3"></script><script src="render.js?v=19"></script><script src="alpine.js"></script><script src="terrain.js?v=9"></script><script src="village.js?v=9"></script><script src="church.js?v=9"></script><script src="sanctuary.js?v=9"></script><script src="nave.js?v=9"></script><script src="ertingen.js?v=9"></script><script src="lauragais.js?v=11"></script><script src="common.js?v=19"></script><script>
 const entry=document.createElement('script')
-entry.src=milan?'milan.js?v=17':lagarde?'lagarde.js?v=17':'tower.js?v=17'
+entry.src=valletta?'valletta.js?v=1':milan?'milan.js?v=19':lagarde?'lagarde.js?v=19':'tower.js?v=17'
 if(lagarde){
  const strikes=document.createElement('script')
  strikes.src='lagarde-strikes.js?v=1'

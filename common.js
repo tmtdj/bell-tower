@@ -1,17 +1,18 @@
 'use strict'
 const T=THREE,pi=Math.PI,V=T.Vector3,$=id=>document.getElementById(id)
 const ertingen=new URLSearchParams(location.search).get('church')==='ertingen'
+const valletta=new URLSearchParams(location.search).get('church')==='valletta'
 const milan=new URLSearchParams(location.search).get('church')==='milan'
 const lagarde=new URLSearchParams(location.search).get('church')==='lagarde'
-$('site').value=milan?'milan':lagarde?'lagarde':ertingen?'ertingen':'mieders'
+$('site').value=valletta?'valletta':milan?'milan':lagarde?'lagarde':ertingen?'ertingen':'mieders'
 $('site').onchange=()=>{
  const next=new URL(location.href)
  next.searchParams.set('church',$('site').value)
- if(milan||lagarde||['milan','lagarde'].includes($('site').value))next.searchParams.delete('view')
+ if(valletta||milan||lagarde||['valletta','milan','lagarde'].includes($('site').value))next.searchParams.delete('view')
  else next.searchParams.set('view',$('view').value)
  location.assign(next)
 }
-const canvas=document.querySelector('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:lagarde||milan}),scene=new T.Scene(),camera=new T.PerspectiveCamera(39,1,.04,90)
+const canvas=document.querySelector('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:lagarde||milan||valletta}),scene=new T.Scene(),camera=new T.PerspectiveCamera(39,1,.04,90)
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 renderer.toneMapping=T.ACESFilmicToneMapping
@@ -42,7 +43,7 @@ function unlock(){
  if(!audio||audio.state==='closed'){
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
   audio=new (window.AudioContext||window.webkitAudioContext)()
-  sound=milan?milanAudio(audio):lagarde?carillonAudio(audio):bellAudio(audio)
+  sound=valletta?vallettaAudio(audio):milan?milanAudio(audio):lagarde?carillonAudio(audio):bellAudio(audio)
   audio.onstatechange=()=>{$('enable').hidden=audio.state==='running'||document.hidden}
  }
  if(audio.state!=='running'){
@@ -98,4 +99,39 @@ function enablePinch(cancelDrag,getZoom,setZoom,min,max){
  window.addEventListener('blur',resetGesture)
  window.addEventListener('orientationchange',resetGesture)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)resetGesture()})
+}
+
+function daySky(){
+const skyCanvas=document.createElement('canvas')
+skyCanvas.width=1024;skyCanvas.height=512
+const skyCtx=skyCanvas.getContext('2d'),gradient=skyCtx.createLinearGradient(0,0,0,512)
+gradient.addColorStop(0,'#237dd0');gradient.addColorStop(.62,'#d7e9ef');gradient.addColorStop(1,'#eedfce')
+skyCtx.fillStyle=gradient;skyCtx.fillRect(0,0,1024,512)
+let cloudSeed=808
+const cloudRandom=()=>((cloudSeed=Math.imul(cloudSeed,1664525)+1013904223>>>0)/4294967296)
+// Layer coherent noise once at startup for a broken high cloud bank.
+const clouds=document.createElement('canvas')
+clouds.width=1024;clouds.height=512
+const layer=clouds.getContext('2d')
+for(let n=6;n<=384;n*=2){
+ const field=document.createElement('canvas')
+ field.width=n;field.height=n
+ const g=field.getContext('2d'),im=g.createImageData(n,n)
+ for(let i=0;i<im.data.length;i+=4){
+  im.data[i]=im.data[i+1]=im.data[i+2]=255*cloudRandom()
+  im.data[i+3]=255
+ }
+ g.putImageData(im,0,0)
+ layer.globalAlpha=n===6?1:.42*Math.pow(12/n,.44)
+ layer.drawImage(field,0,0,1024,512)
+}
+const pixels=layer.getImageData(0,0,1024,512)
+for(let i=0;i<pixels.data.length;i+=4){
+ const t=T.MathUtils.smoothstep(pixels.data[i],133,202)
+ pixels.data[i+3]=t*129
+ pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=255
+}
+layer.putImageData(pixels,0,0);skyCtx.drawImage(clouds,0,0)
+const haze=new T.CanvasTexture(skyCanvas)
+haze.colorSpace=T.SRGBColorSpace;return haze
 }

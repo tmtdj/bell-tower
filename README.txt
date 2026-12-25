@@ -141,3 +141,15 @@ Façade and chancel textures by Julian Lupyan, CC0 1.0, used on 3D surfaces.
 https://commons.wikimedia.org/wiki/File:Milan_Cathedral,_Fa%C3%A7ade,_2025.jpg
 https://commons.wikimedia.org/wiki/File:Chancel_and_Altar_of_Milan_Cathedral.jpg
 https://creativecommons.org/publicdomain/zero/1.0/
+
+VALLETTA | St John's Co-Cathedral
+Choose St John's Square, Nave, High altar or one of three bell views.
+The six southeast and two northwest bells have moving clappers. Clock chimes
+use external hammers. Auto and Coronation are simulation patterns. Registers,
+timing, geometry and synthesized resonances are estimates, not field recordings.
+Inventory https://towerbells.org/data/MT-VLTSJ.HTM
+Ringing https://timesofmalta.com/article/Hobby-has-real-ap-peal-plus-a-very-nice-ring-to-it.524450
+Photographic details by Julian Lupyan (CC0), cropped for the 3D surfaces
+https://commons.wikimedia.org/wiki/File:Nave_of_St._John%27s_Co-Cathedral.jpg
+https://commons.wikimedia.org/wiki/File:Chancel_of_St._John%27s_Co-Cathedral.jpg
+https://commons.wikimedia.org/wiki/File:Facade_of_St._John%27s_Co-Cathedral%2C_Valletta%2C_Malta.jpg

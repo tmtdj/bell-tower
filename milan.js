@@ -22,7 +22,7 @@ camera.far=1100
 renderer.shadowMap.enabled=true
 renderer.shadowMap.autoUpdate=false
 sun.castShadow=true
-sun.position.set(-72,109,66)
+sun.position.set(-98,76,58)
 sun.target=add(scene,new T.Object3D(),0,15,-58)
 Object.assign(sun.shadow.camera,{left:-113,right:113,top:118,bottom:-118,near:1,far:360})
 sun.shadow.camera.updateProjectionMatrix()
@@ -277,13 +277,17 @@ for(const side of [-1,1])for(let j=0;j<4;j++){
  }
 }
 // Recessed porticoes along both sides of the piazza.
+// Keep the flanking buildings in their own batches so the near side
+// can be cut away without dropping any of the cathedral or far skyline.
+const porticoes=[new T.Group(),new T.Group()]
+const neighborhoods=[new T.Group(),new T.Group()]
 const archCut=new T.Shape()
 archCut.moveTo(-4,0);archCut.lineTo(-3.23,0)
 archCut.absarc(0,0,3.23,pi,0,true)
 archCut.lineTo(4,0);archCut.lineTo(4,3.8);archCut.lineTo(-4,3.8);archCut.closePath()
 const arcade=new T.ExtrudeGeometry(archCut,{depth:1.04,bevelEnabled:false,curveSegments:12})
 for(const s of [-1,1])for(let j=0;j<16;j++){
- const bay=group(outside,s*61,0,8*j+14);bay.rotation.y=-s*pi/2
+ const bay=group(porticoes[s>0?1:0],s*61,0,8*j+14);bay.rotation.y=-s*pi/2
  block(bay,rose,0,14.9,-6,8,15.8,11)
  block(bay,dark,0,3,-7,8,9,7)
  mesh(bay,arcade,marble,0,3.47,-.74)
@@ -342,7 +346,7 @@ for(let i=-15;i<=15;i++)for(let j=-13;j<=13;j++){
  if(Math.abs(i)<4&&j>=-8&&j<8)continue
  const n=Math.abs(Math.sin(i*37+j*84)),h=9+18*n
  const x=i*23,z=j*25,w=17+4*n,d=17+6*Math.abs(Math.cos(i*13+j))
- const lot=group(outside,x,0,z)
+ const lot=group(Math.abs(x)<160&&z>=-98&&z<168?neighborhoods[x>0?1:0]:outside,x,0,z)
  lot.rotation.y=.18*Math.sin(i*.72+j*.4)
  block(lot,houses[Math.abs(i*13+j*3)%4],0,h/2-1,0,w,h,d)
  block(lot,white,0,h-1,0,w+.45,.45,d+.45)
@@ -351,6 +355,10 @@ for(let i=-15;i<=15;i++)for(let j=-13;j<=13;j++){
  block(lot,cream,w*.33,h+1.6,1,1.3,3.8,1.1)
 }
 batch(outside)
+for(const row of [...porticoes,...neighborhoods]){
+ batch(row)
+ outside.add(row)
+}
 // Dark bundled piers, carved capitals, ribbed vaults and marble inlay.
 const pier=matte(0x706461),trim=matte(0xc8ac86),tile=matte(0xd0bca7),black=matte(0x302725)
 const candle=matte(0xffedc4,{emissive:0xffae4a,emissiveIntensity:4})
@@ -717,37 +725,7 @@ function lighting(room){
  probes.set(room,filtered)
  return filtered.texture
 }
-const skyCanvas=document.createElement('canvas')
-skyCanvas.width=1024;skyCanvas.height=512
-const skyCtx=skyCanvas.getContext('2d'),gradient=skyCtx.createLinearGradient(0,0,0,512)
-gradient.addColorStop(0,'#237dd0');gradient.addColorStop(.62,'#d7e9ef');gradient.addColorStop(1,'#eedfce')
-skyCtx.fillStyle=gradient;skyCtx.fillRect(0,0,1024,512)
-let cloudSeed=808
-const cloudRandom=()=>((cloudSeed=Math.imul(cloudSeed,1664525)+1013904223>>>0)/4294967296)
-// Layer coherent noise once at startup for a broken high cloud bank.
-const clouds=document.createElement('canvas')
-clouds.width=1024;clouds.height=512
-const layer=clouds.getContext('2d')
-for(let n=6;n<=384;n*=2){
- const field=document.createElement('canvas')
- field.width=n;field.height=n
- const g=field.getContext('2d'),im=g.createImageData(n,n)
- for(let i=0;i<im.data.length;i+=4){
-  im.data[i]=im.data[i+1]=im.data[i+2]=255*cloudRandom()
-  im.data[i+3]=255
- }
- g.putImageData(im,0,0)
- layer.globalAlpha=n===6?1:.42*Math.pow(12/n,.44)
- layer.drawImage(field,0,0,1024,512)
-}
-const pixels=layer.getImageData(0,0,1024,512)
-for(let i=0;i<pixels.data.length;i+=4){
- const t=T.MathUtils.smoothstep(pixels.data[i],133,202)
- pixels.data[i+3]=t*129
- pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=255
-}
-layer.putImageData(pixels,0,0);skyCtx.drawImage(clouds,0,0)
-const haze=new T.CanvasTexture(skyCanvas)
+const haze=daySky(),skyCanvas=haze.image
 const skyBand=skyCanvas.cloneNode()
 const sk=skyBand.getContext('2d'),fade=sk.createLinearGradient(0,0,0,512)
 fade.addColorStop(0,'#6895bf');fade.addColorStop(.24,'#d8d8d1');fade.addColorStop(1,'#d8d8d1')
@@ -761,8 +739,8 @@ function reset(){
  const ext=outside.visible
  scene.background=view===2?haze:ext||view===7?cielo:new T.Color(0x1c1514)
  scene.fog=ext?new T.Fog(0xd8d8d1,view===2?150:186,view===2?340:435):inside.visible?new T.FogExp2(0x3e3029,.008):null
- sun.intensity=ext?3.5:view===7?2.5:0;renderer.shadowMap.needsUpdate=true
- ambient.intensity=ext?.69:inside.visible?.56:.91
+ sun.intensity=ext?4.1:view===7?2.5:0;renderer.shadowMap.needsUpdate=true
+ ambient.intensity=ext?.46:inside.visible?.56:.91
  scene.environment=lighting(rooms[view])
  $('hint').textContent=view>=5?'Tap the bronze to strike · Drag to look around':'Tap a bell below · Drag to look around'
  dirty=true
@@ -776,6 +754,13 @@ function place(){
  if(inside.visible||view>=5){
   camera.position.z=Math.min(view===6?3.14:view>=5?2.84:view===3?4:-55,camera.position.z)
   camera.position.x=T.MathUtils.clamp(camera.position.x,view>=5?-2.4:-5,view>=5?2.4:5)
+ }
+if(outside.visible){
+  for(const i of [0,1]){
+   const side=camera.position.x*(i===0?-1:1)
+   porticoes[i].visible=side<55||camera.position.z<6
+   neighborhoods[i].visible=side<68
+  }
  }
  camera.position.y=Math.max(view>=5?-.82:1.75,camera.position.y)
  camera.fov=Math.min(view===6?119:105,lens*zoom*(inside.visible||view>=5?Math.min(view===6?1.85:1.63,Math.max(1,ratio/camera.aspect)):Math.min(1.8,Math.max(1,ratio/camera.aspect))))
