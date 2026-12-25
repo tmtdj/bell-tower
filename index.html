@@ -14,9 +14,10 @@
 #track{display:block;height:5px;border-radius:4px;overflow:hidden;background:#ffffff30;margin:7px 0 1px}
 #fill{display:block;height:100%;background:#ffcf80;transform:scaleX(0);transform-origin:left}
 .against #fill{background:#ff8165}
-#view{display:block;pointer-events:auto;font:500 13px system-ui;color:inherit;background:#211710dc;border:1px solid #fff4;border-radius:20px;padding:8px 11px;margin-top:8px;cursor:pointer;color-scheme:dark}
+#site,#view{display:inline-block;pointer-events:auto;font:500 13px system-ui;color:inherit;background:#211710dc;border:1px solid #fff4;border-radius:20px;padding:8px 11px;margin-top:8px;cursor:pointer;color-scheme:dark}
 </style>
 <canvas></canvas><main><h1>Mieders Bells</h1>
+<select id="site" aria-label="Bell location"><option value="mieders">Mieders</option><option value="ertingen">Ertingen</option></select>
 <select id="view" aria-label="Camera view">
 <option value="belfry">Belfry</option><option value="hammers">Hammer side</option>
 <option value="wheel">Wheel side</option><option value="under">Under the bell</option>
@@ -26,4 +27,4 @@
 <div id="hint">Hold the rope to pull · Drag the scene to orbit</div>
 <nav><button id="one">Hammer I</button><button id="two">Hammer II</button><button id="ring">Ring now</button><button id="stop">Brake</button></nav></main>
 <a id="credit" hidden style="position:fixed;bottom:2px;left:6px;color:white;font:10px system-ui;text-shadow:0 1px 3px black" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · Land Tirol</a>
-<script src="three.min.js"></script><script src="assets.js"></script><script src="bell-audio.js?v=7"></script><script src="light.js"></script><script src="surfaces.js"></script><script src="hammers.js?v=3"></script><script src="render.js?v=8"></script><script src="alpine.js"></script><script src="terrain.js?v=7"></script><script src="village.js?v=7"></script><script src="church.js?v=7"></script><script src="sanctuary.js?v=7"></script><script src="nave.js?v=7"></script><script src="tower.js?v=7"></script></html>
+<script src="three.min.js"></script><script src="assets.js"></script><script src="bell-audio.js?v=9"></script><script src="light.js"></script><script src="surfaces.js?v=9"></script><script src="hammers.js?v=3"></script><script src="render.js?v=9"></script><script src="alpine.js"></script><script src="terrain.js?v=9"></script><script src="village.js?v=9"></script><script src="church.js?v=9"></script><script src="sanctuary.js?v=9"></script><script src="nave.js?v=9"></script><script src="ertingen.js?v=9"></script><script src="tower.js?v=9"></script></html>

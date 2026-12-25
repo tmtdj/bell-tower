@@ -1,5 +1,13 @@
 'use strict'
 const T=THREE,pi=Math.PI,V=T.Vector3,$=id=>document.getElementById(id)
+const ertingen=new URLSearchParams(location.search).get('church')==='ertingen'
+$('site').value=ertingen?'ertingen':'mieders'
+$('site').onchange=()=>{
+ const next=new URL(location.href)
+ next.searchParams.set('church',$('site').value)
+ next.searchParams.set('view',$('view').value)
+ location.assign(next)
+}
 const canvas=document.querySelector('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:false}),scene=new T.Scene(),camera=new T.PerspectiveCamera(39,1,.04,90)
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -30,11 +38,13 @@ add(scene,new T.DirectionalLight(0xffedce,1.72),3,1.15,3.8)
 // Stone arcade
 // Land Tirol 0.5 m surface minus terrain at the spire gives ~52 m.
 // Estimate the axle in the lower paired openings, not at the roofline.
-const towerHeight=52.3/.56, floorY=-35.4,eyeY=floorY+2.85
+const towerHeight=52.3/.56, floorY=ertingen?-7.8:-35.4,eyeY=floorY+2.85
 const houses=[],grounds=group(scene)
 const shaft=group(scene),exterior=group(scene)
-mieders(exterior)
 const interior=group(scene,180,0,0),art=tex(sanctuaryArt)
+const walls=[]
+if(!ertingen){
+mieders(exterior)
 buildNave(interior)
 const door=wood.clone();door.color.setHex(0x584137)
 for(let side=0;side<4;side++){
@@ -78,7 +88,7 @@ for(let side=0;side<4;side++){
  }
 }
 cyl(shaft,rope,1.66,(-6+floorY)/2,1.326,.024,-floorY-6)
-const walls=[]
+
 for(let i=0;i<4;i++){
  let wall=group(scene);walls.push(wall);wall.rotation.y=i*pi/2
  for(let s of [-1,1]){
@@ -140,7 +150,10 @@ for(let x of [-.22,.22])cyl(scene,iron,.39+x,-4.06,-3.39,.039,.096,6).rotation.x
 const ladder=group(scene,-.91,-4.24,-2.23);ladder.rotation.x=-.24
 for(let x of [-.36,.36])box(ladder,wood,x,0,0,4.4,.08,.12).rotation.z=pi/2
 for(let y=-1.85;y<2;y+=.38)box(ladder,wood,0,y,0,.72,.07,.08)
+}
 const swing=group(scene)
+if(ertingen)buildBarn()
+else {
 axle(swing,iron,0,0,0,.104,3.74)
 box(swing,wood,0,.06,0,1.92,.34,.43)
 for(let i=0;i<4;i++)box(swing,iron,0,.28+i*.084,0,1.12,.077,.37)
@@ -166,12 +179,17 @@ for(let s of [-1,1]){
  for(let x of [.43,.83])cyl(swing,iron,x*s,.06,.24,.045,.045,6).rotation.x=pi/2
 }
 cyl(swing,bronze,0,-.222,0,.088,.097)
+}
 const profile=[[.035,-.25],[.24,-.26],[.32,-.28],[.374,-.318],[.403,-.365],[.422,-.425],[.437,-.52],[.451,-.68],[.463,-.85],[.482,-1.05],[.505,-1.19],[.532,-1.31],[.567,-1.42],[.61,-1.515],[.662,-1.592],[.735,-1.671],[.818,-1.74],[.85,-1.767],[.85,-1.79],[.782,-1.79],[.713,-1.745],[.641,-1.696],[.576,-1.635],[.53,-1.55],[.491,-1.43],[.452,-1.22],[.427,-1.05],[.402,-.76],[.385,-.53],[.37,-.43],[.34,-.383],[.29,-.35],[.035,-.326]]
 mesh(swing,new T.LatheGeometry(profile.slice().reverse().map(p=>new T.Vector2(...p)),160),bronze)
-for(let [r,y] of [[.421,-.43],[.436,-.52],[.447,-.65],[.451,-.68],[.568,-1.42],[.58,-1.45],[.821,-1.746]])hoop(swing,gold,0,y,0,r,.009).rotation.x=pi/2
+if(!ertingen)for(let [r,y] of [[.421,-.43],[.436,-.52],[.447,-.65],[.451,-.68],[.568,-1.42],[.58,-1.45],[.821,-1.746]])hoop(swing,gold,0,y,0,r,.009).rotation.x=pi/2
 const tongue=group(swing,0,-.325,0)
 cyl(tongue,iron,0,-.69,0,.033,1.38);ball(tongue,iron,0,-1.38,0,.112)
 cyl(tongue,iron,0,-1.525,0,.029,.21)
+const cord=group(scene,1.66,0,1.326)
+const grip=group(cord)
+if(ertingen)barnRope()
+else {
 const wheel=group(swing,1.66,0,0)
 for(let x of [-.049,.049])hoop(wheel,wood,x,0,0,1.29,.049).rotation.y=pi/2
 hoop(wheel,rope,0,0,0,1.326,.032).rotation.y=pi/2
@@ -181,7 +199,6 @@ for(let i=0;i<4;i++){
  for(let s of [-1,1])axle(g,iron,0,s*1.28,0,.035,.203,6)
 }
 axle(wheel,iron,0,0,0,.188,.23);axle(wheel,gold,0,0,0,.084,.27,8)
-const cord=group(scene,1.66,0,1.326)
 for(let i=0;i<3;i++){
  const path=[]
  for(let k=0;k<=540;k++){
@@ -190,12 +207,12 @@ for(let i=0;i<3;i++){
  }
  mesh(cord,new T.TubeGeometry(new T.CatmullRomCurve3(path),540,.0145,6,false),rope)
 }
-const grip=group(cord)
 cyl(grip,red,0,0,0,.067,.74)
 for(let i=-17;i<=17;i++)mesh(grip,new T.TorusGeometry(.064,.006,5,24),red,0,i*.021,0).rotation.x=pi/2
 for(let s of [-1,1])for(let i=0;i<3;i++)cyl(grip,rope,0,s*(.37+.018*i),0,.054-i*.009,.019)
 box(scene,wood,-1.36,-2.65,0,.66,.32,1.22)
-const arms=[makeHammer(-.27,1),makeHammer(.27,.86)]
+}
+const arms=ertingen?[smallHammer(-1),smallHammer(1)]:[makeHammer(-.27,1),makeHammer(.27,.86)]
 let audio,sound,strikes=0
 function unlock(){
  if(!audio){audio=new AudioContext();sound=bellAudio(audio)}
@@ -222,8 +239,8 @@ for(let h=.2505;h<1.79;h+=.001){
 }
 // Assumed masses for the counterweight, stock, fittings and spoked wheel
 const pivot=.325*unit, radius=1.326*unit, m=mass*.019,L=1.19*unit
-const A=inertia+220*(.41*unit)**2+52*radius**2*.72+9+m*pivot**2
-const B=m*L*1.35*unit,C=m*L*pivot,G=gravity*(moment-220*.41*unit-40*.06*unit+m*pivot)
+const A=ertingen?gravity*(moment+m*pivot)/8.28:inertia+220*(.41*unit)**2+52*radius**2*.72+9+m*pivot**2
+const B=m*L*1.35*unit,C=m*L*pivot,G=gravity*(moment-(ertingen?0:220*.41*unit+40*.06*unit)+m*pivot)
 const limit=.34
 let pulling=false,effort=0,opposing=false,notice='',hold=0
 const energy=()=>speed**2+2*G/A*(1-Math.cos(angle))
@@ -239,7 +256,7 @@ function releasePull(){
 }
 $('ring').onclick=()=>{
  unlock();releasePull();brake=false
- speed=(speed<0?-1:1)*Math.sqrt(Math.max(0,2*G/A*(Math.cos(angle)-Math.cos(1.02))))
+ speed=(speed<0?-1:1)*Math.sqrt(Math.max(0,2*G/A*(Math.cos(angle)-Math.cos(ertingen?1.32:1.02))))
  notice='Manual override';hold=1.3
 }
 $('stop').onclick=()=>{releasePull();brake=true}
@@ -251,7 +268,7 @@ function step(dt){
  // so pulling on the return takes energy out even at the swing limit.
  effort=pulling?Math.min(1,effort+dt/.36):0
  opposing=pulling&&speed<-.055
- const torque=(speed<0||energy()<2*G/A*(1-Math.cos(1.32)))?570*radius*effort:0
+ const torque=(speed<0||energy()<2*G/A*(1-Math.cos(1.32)))?(ertingen?860*Math.cos(angle):570)*radius*effort:0
  hold-=dt
  const f=torque-G*Math.sin(angle)-C*Math.sin(d)*cv**2-A*(brake?7:.09)*speed
  const q=-m*gravity*L*Math.sin(clap)+C*Math.sin(d)*speed**2-B*(brake?6:.13)*(cv-speed)
@@ -301,11 +318,12 @@ const views={
  outside:{yaw:.062,pitch:-.164,x:-3,y:-1,r:158,fov:45},
  spire:{yaw:.085,pitch:-.155,x:0,y:-27,r:116,fov:41}
 }
+if(ertingen)barnViews()
 let view,yaw,pitch,zoom,cameraCut=0
 function selectView(){
  view=views[$('view').value]
- $('credit').hidden=view===views.inside||view===views.floor
- const portrait=view===views.belfry&&innerWidth<innerHeight
+ $('credit').hidden=ertingen||view===views.inside||view===views.floor
+ const portrait=!ertingen&&view===views.belfry&&innerWidth<innerHeight
  yaw=portrait?-.09:view.yaw;pitch=portrait?-.12:view.pitch;zoom=1;cameraCut++
 }
 const requestedView=new URLSearchParams(location.search).get('view')
@@ -330,6 +348,7 @@ function placeCamera(){
   else sun.position.set(-1.85,2.35,-5)
   sun.shadow.normalBias=exterior.visible?.026:.004
  }
+ if(ertingen)return barnCamera(aspect)
  if(interior.visible){
   yaw=T.MathUtils.clamp(yaw,-.66,.66)
   pitch=T.MathUtils.clamp(pitch,-1.2,.35)
@@ -353,11 +372,11 @@ function placeCamera(){
  const y=wide?Math.min(2.62,.92/aspect+.57):view.y
  let r=zoom*(wide?Math.max(5.65,5.95/aspect):view.r)
  // Constrain the actual orbit after zoom, including wheel input without a drag.
- if(exterior.visible)pitch=T.MathUtils.clamp(pitch,Math.asin((floorY+2.85+y)/r),.145)
+ if(exterior.visible)pitch=T.MathUtils.clamp(pitch,Math.max(-.26,Math.asin((floorY+2.85+y)/r)),view===views.spire?-.05:.028)
  if(!exterior.visible){
   // Keep the eye below the headstock ceiling and above the lower gallery.
   const ceiling=Math.asin(Math.min(1,(y+1.35)/r))
-  pitch=T.MathUtils.clamp(pitch,view===views.under?-1.55:-.66,Math.min(.085,ceiling))
+  pitch=T.MathUtils.clamp(pitch,view===views.under?-1.55:-.66,Math.min(.025,ceiling))
   for(const house of houses)house.visible=true
  }
  if(!exterior.visible&&pitch<0)r=Math.min(r,(7.48-y)/-Math.sin(pitch))
@@ -388,11 +407,11 @@ function resize(){
 }
 resize();window.onresize=resize
 const pull=$('pull')
-function project(y){return new V(1.66,y,1.326).project(camera)}
+function project(y){return (ertingen?new V(1.27,y,1.19*Math.cos(angle)):new V(1.66,y,1.326)).project(camera)}
 for(const el of [canvas,pull]){
  el.onpointerdown=e=>{
   if(drag||e.button!==0)return
-  const pt=project(0),end=project(view===views.floor?eyeY+.5:-5)
+  const pt=project(ertingen?grip.position.y:0),end=project(ertingen?grip.position.y-6.3:view===views.floor?eyeY+.5:-5)
   const dx=(end.x-pt.x)*innerWidth/2,dy=(pt.y-end.y)*innerHeight/2
   const x=e.clientX-(1+pt.x)*innerWidth/2,y=e.clientY-(1-pt.y)*innerHeight/2
   const u=T.MathUtils.clamp((x*dx+y*dy)/Math.max(1,dx*dx+dy*dy),0,1)
@@ -404,7 +423,7 @@ for(const el of [canvas,pull]){
  el.onpointermove=e=>{
   if(!drag||drag.id!==e.pointerId||drag.rope)return
   yaw-=(e.clientX-drag.x)*.006
-  pitch=T.MathUtils.clamp(pitch+(e.clientY-drag.y)*(view===views.floor?.0015:.005),exterior.visible?-.42:-1.566,exterior.visible?.145:.48)
+  pitch=T.MathUtils.clamp(pitch+(e.clientY-drag.y)*(view===views.floor&&!ertingen?.0015:.005),exterior.visible?-.42:-1.566,exterior.visible?.028:.48)
   drag.x=e.clientX;drag.y=e.clientY
  }
  el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{
@@ -428,11 +447,12 @@ function frame(){
  while(dt>0){let s=Math.min(dt,1/180);step(s);dt-=s}
  sound?.move(angle,Math.cos(yaw)*Math.cos(pitch),undefined,-Math.sin(pitch))
  swing.rotation.x=angle;tongue.rotation.x=clap-angle
- grip.position.y=view===views.floor?eyeY+8-angle*1.326:T.MathUtils.clamp(-(camera.aspect<.8?3.16:1.88)-angle*1.326,-4.3,-.39)
+ if(ertingen)moveCord()
+ else grip.position.y=view===views.floor?eyeY+8-angle*1.326:T.MathUtils.clamp(-(camera.aspect<.8?3.16:1.88)-angle*1.326,-4.3,-.39)
  let moving=energy()>.01||brake||pulling
  arms.forEach((g,i)=>{
  let t=timers[i]
- const rest=.18
+ const rest=ertingen?.10:.18
  const wind=Math.max(0,(t-.22)/.16)
  const hit=contact[i] || (t>0 && t<=.22)
  const limit=hit && Math.abs(angle)<.24 ? strikeAngle(g,angle) : null
@@ -452,11 +472,11 @@ function frame(){
  const age=(performance.now()-boltTime)/1000
  storm=age<1.6?Math.min(age*18,1)*Math.exp(-2.95*age):0
  flashLight.intensity=storm*23
- sun.intensity=(exterior.visible?2.05:interior.visible?.85:9.5)*(1-storm)
+ sun.intensity=(ertingen?3.5:exterior.visible?2.05:interior.visible?.85:9.5)*(1-storm)
  pipeline()
  // The grip travels with the wheel but the target stays put between pulls.
- const pt=project(camera.aspect<.8?-3.16:-1.88)
- pull.style.left=(view===views.belfry?T.MathUtils.clamp((1+pt.x)*innerWidth/2,61,innerWidth-61):innerWidth-70)+'px'
+ const pt=project(ertingen?-2.65:camera.aspect<.8?-3.16:-1.88)
+ pull.style.left=(view===views.belfry||ertingen&&view===views.floor?T.MathUtils.clamp((1+pt.x)*innerWidth/2,61,innerWidth-61):innerWidth-70)+'px'
  pull.style.top=T.MathUtils.clamp(view===views.belfry?(1-pt.y)*innerHeight/2:innerHeight*.69,110,innerHeight-147)+'px'
  pull.classList.toggle('active',pulling)
  pull.classList.toggle('against',opposing)

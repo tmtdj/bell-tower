@@ -75,3 +75,17 @@ Village footprint approximations © OpenStreetMap contributors.
 https://www.openstreetmap.org/copyright
 The derived building table in village.js is available under ODbL 1.0.
 https://opendatacommons.org/licenses/odbl/1-0/
+
+Ertingen Bells
+The middle bell and timber workshop are reconstructed from the supplied
+Ertingen noon ringing video. The likely setting is the Glockenscheune
+of Richard Metz, documented by Kunstfreunde Donau in the Herbertingen
+bulletin (https://www.myeblaettle.de/frontend/catalogs/915481/1/pdf/complete.pdf#page=12).
+The barn exterior and surroundings are illustrative. Dimensions, hidden
+hammer mounts, lever geometry and mass distribution are estimates.
+The synthetic voice uses measured resonances from the middle bell, with
+estimated decays and contact weights. The recording is not distributed.
+A separate visit describes the 1948 Weule cast iron bells from Burgweiler.
+https://www.youtube.com/watch?v=p7XNoAV79fk
+The model uses a matte iron finish. High-frequency impact noise is shaped
+from short-time spectral measurements of the supplied video.

@@ -126,14 +126,18 @@ function buildPipeline(){
   float angle=asin(clamp(ray.y,-1.,1.));
   float u=.5+heading/6.2831853;
   float t=clamp(angle+.36+outdoors*.00072*max(0.,eye.y+28.),.003,.997);
-  vec3 ridge=texture2D(terrainTex,vec2(u,t)).rgb;
-  float opacity=smoothstep(.001,.012,max(ridge.r,max(ridge.g,ridge.b)));
+  vec4 terrain=texture2D(terrainTex,vec2(u,t));
+  vec3 ridge=terrain.rgb;
+  float opacity=terrain.a;
   vec2 st=vec2(.5-.48*sin(heading),clamp(.82+.34*angle,.78,.99));
   vec3 air=texture2D(skyTex,st).rgb;
   air=mix(air*1.65,air*.87+vec3(.034,.042,.049),outdoors);
+  air=mix(air,vec3(.69,.80,.91),.54*exp(-2.6*max(angle,0.)));
+  ${ertingen?'return mix(vec3(.21,.29,.15),air,smoothstep(-.04,.025,angle));':''}
+  ridge=mix(ridge,vec3(.48,.62,.75),.068+.075*(1.-opacity));
   ridge=ridge*mix(vec3(1.47,1.31,1.19),vec3(1.),outdoors);
-  vec3 foothills=texture2D(skyTex,vec2(st.x,.045+.48*t)).rgb;
-  ridge=mix(foothills,ridge,smoothstep(.28,.36,t));
+  vec3 foothills=texture2D(terrainTex,vec2(u,.35+.015*sin(heading*7.))).rgb;
+  ridge=mix(foothills,ridge,smoothstep(.16,.37,t));
   return mix(air,ridge,opacity);
  }
  vec3 readColor(vec2 uv,vec3 sky){
@@ -182,7 +186,7 @@ function buildPipeline(){
     // Fade only the meadow. Trees and roof silhouettes must stay opaque.
     vec4 farClip=worldRay*vec4(v*2.-1.,1.,1.);
     float height=eye.y+z*(farClip.y-eye.y*farClip.w);
-    float fade=smoothstep(focus.x+155.,focus.x+239.,z)*(1.-smoothstep(${floorY+.15},${floorY+.55},height));
+    float fade=smoothstep(269.,334.,length(eye.xz+z*(farClip.xz-eye.xz*farClip.w)))*(1.-smoothstep(${floorY+.15},${floorY+.55},height));
     vec3 hills=landscape;
     c=mix(c,hills,fade);hi=max(hi,c);lo=min(lo,c);
    }

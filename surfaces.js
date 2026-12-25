@@ -27,11 +27,11 @@ function surfaces(){
     a[i*4]=a[i*4]*.84+10;a[i*4+1]=a[i*4+1]*.92+9;a[i*4+2]=a[i*4+2]*.94+16
    }
    if(kind==='alloy'||kind==='iron'||kind==='brass'){
-    let band=kind==='alloy'&&y/n>.15&&y/n<.213
+    let band=!ertingen&&kind==='alloy'&&y/n>.15&&y/n<.213
     let wear=Math.sin(y*.95)*.025+rand()*.07
     let oxide=Math.min(1,Math.max(0,(.42-l)*8))
     let k=.53+l*.89+wear
-    let col=kind==='iron'?[103,96,88]:kind==='brass'?[217,157,83]:[153,125,89]
+    let col=kind==='iron'?[103,96,88]:kind==='brass'?[217,157,83]:ertingen?[165,156,141]:[153,125,89]
     if(band&&a[4*i]>234){k=1.27;relief+=.28}
     for(let j=0;j<3;j++)a[4*i+j]=col[j]*k*(1-oxide)+[45,77,69][j]*oxide
     rough=.51-l*.47+oxide*.31+wear;metal=.94-oxide*.66
@@ -79,7 +79,7 @@ function surfaces(){
  finish(rope,weave.canvas,128,1.3,'cloth');finish(red,weave.canvas,128,.75,'cloth')
  const g=noise(1024)
  g.fillStyle='#fff';g.strokeStyle='#fff';g.lineWidth=2
- for(let i=0;i<24;i++){
+ if(!ertingen)for(let i=0;i<24;i++){
   g.save();g.translate(i*1024/24,184)
   g.beginPath();g.moveTo(0,0);g.bezierCurveTo(13,-15,29,15,43,0);g.stroke()
   for(let s of [-1,1]){
