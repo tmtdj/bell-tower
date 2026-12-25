@@ -124,7 +124,9 @@ function buildPipeline(){
    vec3 sky=texture2D(skyTex,uv*skyUV.xy+skyUV.zw).rgb*1.63;
    if(outdoors>.5){
      float cloud=dot(sky,vec3(.21,.72,.07));
-     sky=mix(vec3(.74,.805,.85),vec3(.96,.97,.94),clamp(cloud*.36+.25*v.y,0.,1.));
+     vec3 blue=mix(vec3(.24,.51,.86),vec3(.038,.102,.26),smoothstep(.2,1.,uv.y));
+     float horizon=smoothstep(.35,.5,uv.y);
+     sky=mix(sky*.48,blue,horizon);
    }
    if(flash>0.){
     float line=.245+.075*uv.y+.018*sin(uv.y*63.)+.006*sin(uv.y*200.)+.002*sin(uv.y*550.);
@@ -158,7 +160,7 @@ function buildPipeline(){
    }
    float shade=exp(-occ*.145);
    c*=shade;lo*=.55;
-   float haze=outdoors>.5?.14:1.-exp(-.013*max(0.,z-1./focus.y));
+   float haze=outdoors>.5?.018:1.-exp(-.013*max(0.,z-1./focus.y));
    vec3 fog=mix(vec3(.27,.295,.33),vec3(.71,.81,.94),outdoors)*haze;
    c=c*(1.-haze)+fog;hi+=fog;lo*=1.-haze;
   }

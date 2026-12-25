@@ -51,3 +51,13 @@ These are original parametric models, not scans of a particular mechanism.
 The prime is tuned to approximately 233 Hz (B-flat 3). Clapper level follows both swing energy and contact speed. The direct sound
 changes level, brightness and travel time as the mouth turns. Individual
 strikes vary in attack and modal balance while retaining the same pitches.
+
+Camera views
+Use the dropdown below The Belfry. Choose Tower floor for a view up
+the ten-storey shaft, or Mieders church for the full exterior. Spire
+frames the upper tower. The reset arrow restores the current view.
+The exterior is an original 3D interpretation of the supplied Mieders
+photograph. Hidden elevations, landscaping and dimensions are estimated.
+The ten-storey interior is a simulation, not a survey of Mieders.
+Direct links use ?view=belfry, hammers, wheel, under, floor, outside or spire.
+Hammer II favours the low hum while Hammer I emphasizes upper partials.
