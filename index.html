@@ -21,6 +21,12 @@
 #turns button[aria-pressed=true]{background:#f2d29b;color:#281709}
 #turns button.spinning{box-shadow:inset 0 -3px #efa53c}
 @media(max-height:500px){#turns{bottom:calc(4vh + 58px)}.lagarde #hint{display:none}.lagarde h1{font-size:23px}}
+#turns button{min-height:44px}
+.lagarde #bolt,.lagarde #home{padding:10px;font-size:12px}
+.lagarde #bolt{right:calc(4vmin + 90px)}
+.lagarde #one{background:#f2d29b;color:#281709}
+.lagarde #ring{background:#ffffff19;color:inherit}
+@media(max-width:480px){.lagarde nav button{padding:0 2vw;height:44px;font-size:clamp(10px,3vw,12px)}#turns button{padding:8px 3vw}.lagarde h1{font-size:min(7vw,27px)}.lagarde #hint{font-size:11px}}
 </style>
 <canvas></canvas><main><h1>Mieders Bells</h1>
 <select id="site" aria-label="Bell location"><option value="mieders">Mieders</option><option value="ertingen">Ertingen</option><option value="lagarde">Lagarde</option></select>
@@ -35,6 +41,6 @@
 <a id="credit" hidden style="position:fixed;bottom:2px;left:6px;color:white;font:10px system-ui;text-shadow:0 1px 3px black" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · Land Tirol</a>
 <script src="three.min.js"></script><script src="assets.js"></script><script src="bell-audio.js?v=11"></script><script src="light.js"></script><script src="surfaces.js?v=9"></script><script src="hammers.js?v=3"></script><script src="render.js?v=9"></script><script src="alpine.js"></script><script src="terrain.js?v=9"></script><script src="village.js?v=9"></script><script src="church.js?v=9"></script><script src="sanctuary.js?v=9"></script><script src="nave.js?v=9"></script><script src="ertingen.js?v=9"></script><script src="lauragais.js?v=11"></script><script src="common.js?v=11"></script><script>
 const entry=document.createElement('script')
-entry.src=lagarde?'lagarde.js?v=11':'tower.js?v=11'
+entry.src=lagarde?'lagarde.js?v=12':'tower.js?v=11'
 document.body.appendChild(entry)
 </script></html>

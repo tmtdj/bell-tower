@@ -4,6 +4,8 @@
 document.body.classList.add('lagarde')
 document.title=document.querySelector('h1').textContent='Lagarde Bells'
 $('pull').remove()
+$('bolt').textContent='Flash'
+$('home').textContent='Reset view'
 $('view').replaceChildren(...['Bell wall','Turning bells','Carillon','Gallery','Church exterior','Lauragais view'].map((n,i)=>new Option(n,i)))
 const nav=document.querySelector('nav')
 nav.replaceChildren()
@@ -288,22 +290,50 @@ function bell(i){
   }
   cyl(body,iron,0,-.14,0,.11,.158)
  }
- const b={pivot,clapper,hz,note,name,kg,x,a:0,w:0,run:false,brake:false,c:0,v:0,cool:0,turn,hit:0}
+ // Fixed strikers pivot independently of the rotating headstock.
+ const stand=group(scene,x,y+offset,z)
+ stand.scale.setScalar(d)
+ const hammers=(turn?[-1,1]:[1]).map(side=>{
+  const mount=group(stand)
+  mount.scale.x=side
+  box(mount,iron,.625,-.22,0,.043,.47,.055)
+  const arm=group(mount,.625,-.43,0)
+  box(arm,steel,-.091,-.192,0,.032,.432,.04).rotation.z=-.445
+  ball(arm,side===1?iron:steel,-.182,-.384,0,.066)
+  ball(mount,steel,.625,-.43,.03,.044)
+  arm.rotation.z=.36
+  return {arm,t:0,pending:false}
+ })
+ const b={i,hammers,pivot,clapper,hz,note,name,kg,x,a:0,w:0,run:false,brake:false,c:0,v:0,cool:0,turn,hit:0}
  bells.push(b)
 }
 inventory.forEach((_,i)=>bell(i));bake()
+// Individual partials in Hz estimated from the supplied recording.
+// Overlapping and indistinct modes fall back to approximate ratios.
+const spectra={
+ 0:[195.4,389.8,465.2,584,773.6,null,1151.6,1593.6],
+ 1:[219,438.2,527,656,878.8,1145,1313.6,1810,2357,2940],
+ 2:[245.8,491.6,586.8,735,987.8,1294,1490,2019],
+ 3:[259.6,519.2,623.8,780,1038,1361.8,1554,2147.6,2650.4,2796],
+ 4:[291.6,583.2,693.4,874,1166.4,1454,1755.8,2425.4],
+ 5:[327.8,654,785.2,982,1312],
+ 8:[391.4,775.6,933.6,1182,1557,1992.6,2329,3213.4]
+}
 function carillonAudio(ctx){
  const master=ctx.createDynamicsCompressor()
  master.threshold.value=-14;master.ratio.value=5;master.connect(ctx.destination)
- return {hit(b,power){
+ return {hit(b,power,hammer=-1){
   const voice=ctx.createStereoPanner();voice.pan.value=b.x*.13;voice.connect(master)
   const t=ctx.currentTime,life=Math.sqrt(390/b.hz)
-  for(const [ratio,amp,time] of [[.5,.51,8],[1,.86,6],[1.189,.71,5],[1.5,.28,4],[1.986,1,3.8],[2.67,.38,2.4],[3.02,.36,1.6],[4.06,.22,.95],[5.41,.13,.42],[6.68,.083,.23]]){
+  for(const [k,[ratio,amp,time]] of [[.5,.51,8],[1,.86,6],[1.189,.71,5],[1.5,.28,4],[1.986,1,3.8],[2.67,.38,2.4],[3.02,.36,1.6],[4.06,.22,.95],[5.41,.13,.42],[6.68,.083,.23]].entries()){
+   const hz=spectra[b.i]?.[k]??b.hz*ratio
+   const color=hammer===0?Math.max(.18,1.42-.21*k):hammer===1?.59+.18*k:1
+   const accent=[1,3,4].includes(b.i)&&k===6?2.45:k===2?1.26:1
    for(const sign of [-1,1]){
     const osc=ctx.createOscillator(),gain=ctx.createGain(),end=t+time*life
-    osc.frequency.value=b.hz*ratio*(1+.00096*sign)
+    osc.frequency.value=hz*(sign===1?1:.9987)
     gain.gain.setValueAtTime(0,t)
-    gain.gain.linearRampToValueAtTime(.052*amp*power*(1+sign*.23),t+.002)
+    gain.gain.linearRampToValueAtTime(.039*amp*power*color*accent*(1+sign*.42),t+(hammer===0?.006:.002))
     gain.gain.exponentialRampToValueAtTime(.00001,end)
     osc.connect(gain).connect(voice);osc.start(t);osc.stop(end+.01)
    }
@@ -321,30 +351,47 @@ function select(i){
  noticeUntil=performance.now()+2200
  if($('view').value==='3')reset()
 }
-function start(b,dir=1){
- b.run=true;b.brake=false;b.dir=dir
+function gravity(b){return 3.8*Math.pow(650/b.kg,.31)}
+function push(b,dir){
+ // One finite impulse. Follow the moving bell unless a swipe specifies direction.
+ const scale=Math.sqrt(gravity(b))
+ const direction=dir||Math.sign(b.w)||1
+ b.run=true;b.brake=false
+ b.w=clamp(b.w+direction*scale*1.32,-3.15*scale,3.15*scale)
 }
-function brake(b){b.run=false;b.brake=true}
+function hammer(b,k){
+ b.hammers[k].pending=true
+ dirty=true
+}
+function brake(b){
+ b.run=false;b.brake=true
+ for(const h of b.hammers)h.pending=false
+}
 for(const i of rotating){
  const b=bells[i]
- b.button=button(turns,'note'+i,b.note,()=>{unlock();select(i);if(b.run)brake(b);else start(b)})
- b.button.title=b.name+' · '+b.kg+' kg'
+ b.button=button(turns,'note'+i,b.note,()=>{unlock();select(i);push(b)})
+ b.button.title='Push '+b.name+' · '+b.kg+' kg'
 }
-button(nav,'one','Turn ↶',()=>{unlock();start(bells[chosen],-1)})
-button(nav,'two','Turn ↷',()=>{unlock();start(bells[chosen])})
-button(nav,'ring','Plenum',()=>{unlock();for(const i of rotating)start(bells[i],i%2?-1:1)})
-button(nav,'stop','Brake all',()=>rotating.forEach(i=>brake(bells[i])))
+button(nav,'one','Push',()=>{unlock();push(bells[chosen])})
+button(nav,'two','Hammer I',()=>{unlock();hammer(bells[chosen],0)}).title='Softer, darker strike'
+button(nav,'hard','Hammer II',()=>{unlock();hammer(bells[chosen],1)}).title='Harder, brighter strike'
+button(nav,'ring','Push all',()=>{unlock();for(const i of rotating)push(bells[i])})
+button(nav,'stop','Stop all',()=>rotating.forEach(i=>brake(bells[i])))
 function advance(b,dt){
  b.hit=Math.max(0,b.hit-dt);b.cool-=dt
- if(!b.turn){b.clapper.rotation.x=b.hit*1.8;return}
- // Gravity slows the inverted part of the revolution. A hand push at the
- // lower pass replenishes energy. The free clapper rebounds at the lip.
- const g=3.8*Math.pow(650/b.kg,.31),omega=Math.sqrt(4*g+1.9)
- if(b.run){
-  const target=b.dir*Math.sqrt(omega*omega-2*g*(1-Math.cos(b.a)))
-  b.w+=clamp((target-b.w)*6,-11,11)*dt
- }
- b.w-=dt*(g*Math.sin(b.a)+(b.brake?3.9:.078)*b.w)
+ b.hammers.forEach((h,k)=>{
+  // Aim for the next upright pass so the head meets the sound bow.
+  if(h.pending&&h.t===0&&Math.cos(b.a+.078*b.w)>.994){h.t=.24;h.pending=false}
+  if(!h.t)return
+  const prev=h.t
+  h.t=Math.max(0,h.t-dt)
+  if(prev>.16&&h.t<=.16)sound?.hit(b,1,k)
+  h.arm.rotation.z=.36*(h.t>.16?(h.t-.16)/.08:1-(h.t/.16)**2)
+ })
+ if(!b.turn||(!b.run&&!b.brake))return
+ const g=gravity(b)
+ if(b.run&&Math.abs(b.w)<.06&&Math.cos(b.a)>.998){b.brake=true;b.run=false}
+ b.w-=dt*(g*Math.sin(b.a)+(b.brake?3.9:.19)*b.w)
  b.a+=b.w*dt
  b.v+=dt*(-15*Math.sin(b.c)-.36*(b.v-b.w))
  b.c+=b.v*dt
@@ -410,10 +457,20 @@ canvas.onpointerdown=e=>{
  unlock()
  ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
  const pick=ray.intersectObjects(picks,false)[0]
- const i=$('view').value==='5'?undefined:pick?.object.userData.index,b=bells[i]
+ let i=pick?.object.userData.index
+ // Keep small or inverted bells reachable on touch screens.
+ if(i===undefined&&['0','1','3'].includes($('view').value)){
+  let nearest=23
+  for(const j of rotating){
+   const point=bells[j].pivot.position.clone().project(camera)
+   const distance=Math.hypot((point.x+1)*innerWidth/2-e.clientX,(1-point.y)*innerHeight/2-e.clientY)
+   if(distance<nearest){i=j;nearest=distance}
+  }
+ }
+ const b=$('view').value==='5'?undefined:bells[i]
  if(b){
   if(b.turn)select(i)
-  else{strike(b,1);$('hint').textContent=b.name+' · '+b.note;noticeUntil=performance.now()+2000}
+  else{hammer(b,0);$('hint').textContent=b.name+' · '+b.note;noticeUntil=performance.now()+2000}
  }
  drag={x:e.clientX,y:e.clientY,id:e.pointerId,b,moved:false}
  canvas.setPointerCapture(e.pointerId)
@@ -425,7 +482,7 @@ canvas.onpointermove=e=>{
  drag.moved=true
  if(drag.b?.turn){
   const delta=Math.abs(dy)>Math.abs(dx)?dy:dx
-  if(delta)start(drag.b,Math.sign(delta))
+  if(delta&&!drag.pushed){push(drag.b,Math.sign(delta));drag.pushed=true}
  }else{
   yaw-=dx*.006;pitch+=dy*.004
  }
@@ -433,7 +490,7 @@ canvas.onpointermove=e=>{
 }
 canvas.onpointerup=e=>{
  if(drag?.id!==e.pointerId)return
- if(!drag.moved&&drag.b?.turn){if(drag.b.run)brake(drag.b);else start(drag.b)}
+ if(!drag.moved&&drag.b?.turn){push(drag.b)}
  drag=null
 }
 canvas.onpointercancel=canvas.onlostpointercapture=()=>drag=null
@@ -442,8 +499,8 @@ const clock=new T.Clock()
 function frame(){
  requestAnimationFrame(frame)
  let dt=Math.min(.14,clock.getDelta())
- const moving=bells.some(b=>b.run||b.brake||b.hit>0)
- if(performance.now()>noticeUntil)$('hint').textContent='Tap a bell to ring · Drag a turning bell to reverse'
+ const moving=bells.some(b=>b.run||b.brake||b.hit>0||b.hammers.some(h=>h.t||h.pending))
+ if(performance.now()>noticeUntil)$('hint').textContent='Tap a note to push · Tap again for speed'
  if(!moving&&!dirty&&flash===0&&clock.elapsedTime>3)return
  dirty=false
  while(dt>0){

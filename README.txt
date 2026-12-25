@@ -91,9 +91,12 @@ The model uses a matte iron finish. High-frequency impact noise is shaped
 from short-time spectral measurements of the supplied video.
 
 Lagarde Bells — Saint-Rémy
-Choose Lagarde. The five note buttons toggle individual rotating bells.
-Turn either way with the arrows or drag a bell. Plenum starts all five.
-Brake all slows them to rest. Tap the upper bells for individual strikes.
+Tap a lower bell or note to select and push it. Tap again to build speed.
+Push adds momentum to the selected bell. Swipe for a directional push.
+Push all adds one push to each. Let them coast or use Stop all to brake.
+Hammer I (dark) and II (bright) strike the selected bell on its upright pass.
+Tap a fixed upper bell for a single strike. Both hammers share the bell's
+pitch. Partial frequencies for seven bells are estimated from the video.
 The carillon, headstocks and iron gallery reference the supplied video.
 Names, nominal sizes and notes follow the local association inventory.
 https://www.carillonsenpaysdoc.fr/fr/carillons/lagarde-eglise-saint-remy
