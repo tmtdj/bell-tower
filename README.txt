@@ -1,6 +1,13 @@
 MIEDERS BELLS  |  Three.js browser prototype
 
 Open index.html in a WebGL-enabled browser. Keep the files together. No server required.
+Swipe or use the arrows to browse churches. Hold and drag to rotate, pinch
+or scroll to zoom, then choose Enter. Direct church links skip the gallery.
+The weather icon changes the sky, time and ambient sounds. Your browser
+remembers those choices. Tap once to enable audio after loading a page.
+The diagonal arrows hide the controls. Tap the scene or press Escape to return.
+
+Mieders and Ertingen
 Press and hold the rope or Hold to pull. Release as the rope rises.
 Build momentum by repeating with the swing. Pulling on the return costs energy.
 Tap either hammer at rest or during a swing. Ring now adds a powered swing.

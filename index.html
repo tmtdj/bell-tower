@@ -96,9 +96,38 @@ body.milan h1{font-size:clamp(24px,6vw,46px)}
 <div id="hint">Hold the rope to pull · Drag the scene to orbit</div>
 <nav><button id="one">Hammer I</button><button id="two">Hammer II</button><button id="ring">Ring now</button><button id="stop">Brake</button></nav></main>
 <details id="credits" hidden><summary aria-label="Map attribution" title="Map attribution">ⓘ</summary><a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · Land Tirol</a></details>
+<style>
+#chapel{position:fixed;inset:0;background:#201812;display:grid;place-items:center;z-index:10;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+.opening #chapel{visibility:visible;opacity:1;transition:none}
+#chapel svg{width:98px;height:110px}
+#paint{clip-path:inset(86% 0 0);transition:clip-path .22s}
+@media(prefers-reduced-motion:reduce){#chapel,#paint{transition:none}}
+</style>
+<div id="chapel" aria-label="Loading church" role="status"><svg fill="#584438" viewBox="0 0 100 110">
+<path id="chapelShape" fill-rule="evenodd" d="M48 4h4v6h6v4h-6v8l16 21v19l20 15v25H61V86a11 11 0 0 0-22 0v16H12V77l20-15V43l16-21v-8h-6v-4h6z M40 60h20V48a10 10 0 0 0-20 0zM20 92h5V78h-5zM75 92h5V78h-5z"/>
+<g id="paint"><use href="#chapelShape" style="fill:#ffdda0"/><path fill="#ffc15d" d="M43 56q2-3 2-7a5 5 0 0 1 10 0q0 4 2 7z"/><circle cx="50" cy="57" r="1.7" fill="#ffda91"/></g>
+</svg></div>
+<script>
+const browserUI=!window.webkit?.messageHandlers?.bells
+if(browserUI){
+ document.documentElement.classList.add('opening')
+ setTimeout(()=>document.documentElement.classList.remove('opening'),15000)
+}
+</script>
 <script src="three.min.js"></script><script src="assets.js"></script><script src="bell-audio.js?v=11"></script><script src="light.js"></script><script src="surfaces.js?v=9"></script><script src="hammers.js?v=3"></script><script src="render.js?v=20"></script><script src="alpine.js"></script><script src="terrain.js?v=9"></script><script src="village.js?v=9"></script><script src="church.js?v=9"></script><script src="sanctuary.js?v=9"></script><script src="nave.js?v=9"></script><script src="ertingen.js?v=9"></script><script src="lauragais.js?v=11"></script><script src="common.js?v=19"></script><script>
+
+if(browserUI){
+ document.getElementById('paint').style.clipPath='inset(48% 0 0)'
+ const css=document.createElement('link')
+ css.rel='stylesheet';css.href='outdoors.css?v=1';document.head.append(css)
+}
 const entry=document.createElement('script')
 entry.src=valletta?'valletta.js?v=4':milan?'milan.js?v=20':lagarde?'lagarde.js?v=19':'tower.js?v=17'
+if(browserUI)entry.onload=()=>{
+ document.getElementById('paint').style.clipPath='inset(0)'
+ const ui=document.createElement('script')
+ ui.src='outdoors.js?v=1';document.body.append(ui)
+}
 if(lagarde||valletta||milan){
  const strikes=document.createElement('script')
  strikes.src=(valletta||milan)?'valletta-strikes.js?v=1':'lagarde-strikes.js?v=1'
