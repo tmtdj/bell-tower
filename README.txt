@@ -146,17 +146,21 @@ VALLETTA | St John's Co-Cathedral
 Choose St John's Square, Nave, High altar or one of three bell views.
 The six southeast and two northwest bells have moving clappers. Clock chimes
 use external hammers. Auto and Coronation are simulation patterns. Registers,
-timing, geometry and synthesized resonances are estimates, not field recordings.
+timing, geometry and room acoustics are estimates.
 Inventory https://towerbells.org/data/MT-VLTSJ.HTM
 Ringing https://timesofmalta.com/article/Hobby-has-real-ap-peal-plus-a-very-nice-ring-to-it.524450
 Photographic details by Julian Lupyan (CC0), cropped for the 3D surfaces
 https://commons.wikimedia.org/wiki/File:Nave_of_St._John%27s_Co-Cathedral.jpg
 https://commons.wikimedia.org/wiki/File:Chancel_of_St._John%27s_Co-Cathedral.jpg
 https://commons.wikimedia.org/wiki/File:Facade_of_St._John%27s_Co-Cathedral%2C_Valletta%2C_Malta.jpg
-Valletta uses retuned individual Lagarde impact samples from the supplied
-recording, layered with synthesized bronze resonances. The notes follow
+Valletta retunes individual stationary strikes and their decays from the
+supplied Ertingen video. Each tap starts one recorded voice. The square,
+tower and nave use different simulated stereo reverberation. The notes follow
 the inventory. The octave choices and acoustic response are illustrative.
 Pinto and Carola Francisca share a beam in the model. The exact rack,
 clapper travel, mouth diameters and surrounding streets are approximations.
 https://www.stjohnscocathedral.com/2025/06/24/new-bell-carola-francisca-cast-for-st-johns-co-cathedral-joining-the-grandmaster-pinto-bell/
 https://campaners.com/php/campanes1.php?numer=3370
+In the square the visible bell swings to represent activity in its tower.
+This is an illustrative animation. The closeups show fixed chime bells
+operated by their clappers and separate clock hammers.

@@ -8,6 +8,7 @@ $('view').replaceChildren(...['St John’s Square','Nave','Southeast bells','Nor
 const nav=document.querySelector('nav')
 nav.replaceChildren()
 const outside=group(scene),inside=group(scene),right=group(scene),left=group(scene),clockRoom=group(scene)
+const dynamic=new Set(),towerSwings=[]
 const rooms=[outside,inside,right,left,clockRoom,inside]
 let dirty=true,view=0,pan=0,tilt=0,zoom=1,drag
 const matte=(color,extra={})=>new T.MeshStandardMaterial({color,roughness:.84,...extra})
@@ -74,7 +75,7 @@ function batch(p){
  p.updateMatrixWorld(true)
  const buckets=new Map(),inverse=p.matrixWorld.clone().invert()
  p.traverse(o=>{
-  if(!o.isMesh)return
+  if(!o.isMesh||dynamic.has(o))return
   const key=o.geometry.id+'-'+o.material.id
   if(!buckets.has(key))buckets.set(key,[])
   buckets.get(key).push(o)
@@ -333,17 +334,27 @@ for(const s of [-1,1]){
  belfryOpening(x)
  const index=s>0?0:6,r=scaleOf(index)
  const top=s>0?26.49:25.89,base=top-1.36*r*(index===0?1.04:1)
- block(outside,wood,x,top+.15,-1.47,5.2,.3,.49)
+ // The square shows one representative moving bell per tower. Keep its
+ // yoke, bronze and tongue out of the static architectural instances.
+ const axleY=top+.15
+ const yoke=group(outside,x,axleY,-1.47)
+ block(yoke,wood,0,0,0,1.54*r,.3,.49)
+ const shaft=cyl(outside,iron,x,axleY,-1.47,.087,4.52,12)
+ shaft.rotation.z=pi/2
  for(const a of [-1,1]){
   block(outside,wood,x+1.79*a,24.46,-1.47,.21,4.52,.32)
   bar(outside,wood,[x+a*1.79,top-.94,-1.47],[x+a*.98,top,-1.47],.16)
  }
  block(outside,wood,x,22.64,-1.47,4.27,.23,.44)
  block(outside,shadeStone,x,24.68,-6.41,4.45,5.72,.47)
- shell(outside,x,base,-1.47,index)
- column(outside,iron,x,base+.43*r,-1.47,.038*r,1.09*r)
- ball(outside,iron,x,base+.095*r,-1.47,.104*r)
- for(const a of [-1,1])block(outside,iron,x+a*.34*r,top+.11,-1.47,.09,.48,.56)
+ const bell=shell(yoke,0,base-axleY,0,index)
+ const tongue=group(yoke,0,-.15-.3*r,0)
+ column(tongue,iron,0,-.7*r,0,.045*r,1.4*r)
+ ball(tongue,iron,0,-1.13*r,0,.13*r)
+ for(const a of [-1,1])block(yoke,iron,a*.34*r,-.04,0,.09,.48,.56)
+ yoke.traverse(o=>{if(o.isMesh)dynamic.add(o)})
+ towerSwings[index===0?0:1]={yoke,tongue,bell,index,omega:index===0?3.5:5.1,
+  max:index===0?.39:.67,angle:0,speed:0,last:0,active:false}
  for(const h of [1.5,11,11.5,21.5,22,29.8,30.3])block(outside,white,x,h,-3.4,8.7,.32,7.9)
  for(const a of [-1,1])block(outside,white,x+a*3.5,11,.05,.54,20,.38)
  if(s>0){
@@ -501,7 +512,7 @@ batch(inside)
 const notes=['G','A','B','C','D','E','A','C','C♯','F♯','G♯']
 // Estimated strike registers. The hum is one octave below the perceived note.
 const hz=[196,220,246.94,261.63,293.66,329.63,440,523.25,277.18,369.99,415.30]
-const rigs=[],dynamic=new Set()
+const rigs=[]
 for(const [room,start,count] of [[right,0,6],[left,6,2],[clockRoom,8,3]]){
  for(const s of [-1,1]){
   block(room,marble,4.5*s,2,-.4,1.5,8,4)
@@ -559,69 +570,74 @@ for(const [room,start,count] of [[right,0,6],[left,6,2],[clockRoom,8,3]]){
  }
 }
 function vallettaAudio(ctx){
- const bus=ctx.createGain(),limit=ctx.createDynamicsCompressor()
- limit.threshold.value=-14;limit.ratio.value=5;limit.attack.value=.003
- // Leave ordinary strikes linear and catch coincident transients during compressor attack.
+ const master=ctx.createGain(),limit=ctx.createDynamicsCompressor()
+ limit.threshold.value=-12;limit.knee.value=8;limit.ratio.value=5
+ limit.attack.value=.002;limit.release.value=.36
+ master.gain.value=.78
  const guard=ctx.createWaveShaper()
  guard.curve=Float32Array.from({length:4097},(_,i)=>{
   const x=i/2048-1
   return Math.abs(x)<=.72?x:Math.sign(x)*(.72+.21*Math.tanh((Math.abs(x)-.72)/.21))
  })
- bus.gain.value=.42;bus.connect(limit).connect(guard).connect(ctx.destination)
- // The source recordings contain one isolated impact each. Decode once per context.
- const samples=(typeof lagardeStrikes==='undefined'?[]:lagardeStrikes).map(encoded=>{
-  const raw=atob(encoded),buf=ctx.createBuffer(1,raw.length/2,22050)
+ master.connect(limit).connect(guard).connect(ctx.destination)
+ const sourceData=window.vallettaStrikes || (typeof lagardeStrikes==='undefined'?[]:
+  [0,2,1].map((n,i)=>[[438.2,389.8,519.2][i],lagardeStrikes[n]]))
+ const samples=sourceData.map(([pitch,encoded])=>{
+  const raw=atob(encoded),buf=ctx.createBuffer(1,raw.length/2,window.vallettaStrikes?24000:22050)
   const data=buf.getChannelData(0)
   for(let j=0;j<data.length;j++){
    const word=raw.charCodeAt(2*j)+256*raw.charCodeAt(2*j+1)
    data[j]=(word>=32768?word-65536:word)/32768
   }
-  return buf
+  return {pitch,buf}
  })
- const echo=ctx.createConvolver(),ir=ctx.createBuffer(2,ctx.sampleRate*3,ctx.sampleRate)
- for(let k=0;k<2;k++){
-  const data=ir.getChannelData(k)
-  for(let i=0;i<data.length;i++){
-   const t=i/ctx.sampleRate
-   data[i]=(2*Math.random()-1)*Math.min(1,t*38)*Math.exp(-2.5*t)
+ // A shared stereo field per acoustic space. Density builds gradually, with
+ // longer low-frequency decay and independent diffusion in the two ears.
+ const spaces=new Map()
+ function room(id){
+  if(spaces.has(id))return spaces.get(id)
+  const [rt,delay,level]=[[4.8,.038,.86],[7.1,.032,1.25],[3.3,.012,.6]][id]
+  const echo=ctx.createConvolver(),rate=ctx.sampleRate
+  const impulse=ctx.createBuffer(2,Math.ceil(rt*rate),rate)
+  let seed=55221+id
+  for(let k=0;k<2;k++){
+   const data=impulse.getChannelData(k)
+   let low=0,energy=0
+   const pole=1-Math.exp(-2*Math.PI*3200/rate)
+   for(let j=Math.floor(delay*rate);j<data.length;j++){
+    const t=j/rate-delay
+    const noise=(seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648-1
+    low+=pole*(noise-low)
+    const v=(low+.46*(noise-low)*Math.exp(-8*t/rt))*Math.min(1,t/.052)*Math.exp(-6.91*t/rt)
+    data[j]=v;energy+=v*v
+   }
+   const norm=level/Math.sqrt(energy)
+   for(let j=0;j<data.length;j++)data[j]*=norm
   }
-  // Early returns off the opposing stonework before the diffuse tail.
-  for(const [ms,level] of [[17,13],[37,10],[58,7],[102,5]])
-   data[Math.round((ms+k*1.7)*ctx.sampleRate/1000)]+=level
+  echo.normalize=false;echo.buffer=impulse;echo.connect(master)
+  spaces.set(id,echo)
+  return echo
  }
- echo.buffer=ir;echo.connect(bus)
  return {strike(i){
-  const voice=ctx.createStereoPanner(),send=ctx.createGain(),t=ctx.currentTime
-  const pitch=hz[i],clock=i>=8,inside=view===1||view===5
-  voice.pan.value=rigs[i].x*.19
-  voice.connect(bus);voice.connect(send).connect(echo)
-  send.gain.value=inside?1.18:view===0?.52:.32
-  const scale=(inside?.54:view===0?.78:1)*(.97+.05*Math.random())
-  const sample=[2,0,1,1,3,2,0,1,3,2,0][i]
-  if(samples[sample]){
-   const src=ctx.createBufferSource(),gain=ctx.createGain(),eq=ctx.createBiquadFilter()
-   src.buffer=samples[sample];src.playbackRate.value=pitch/[438.2,519.2,389.8,583.2][sample]
-   eq.type='highshelf';eq.frequency.value=720;eq.gain.value=clock?5:3
-   // Fade before other bells from the original peal bleed into the sustained note.
-   gain.gain.setValueAtTime(scale*.71,t+.16)
-   gain.gain.exponentialRampToValueAtTime(.0001,t+1.85)
-   src.connect(eq).connect(gain).connect(voice);src.start(t)
-  }
-  // Split bronze modes beat slowly after the impact. Upper modes outlast the initial clang.
-  const life=Math.sqrt(260/pitch)*[1.16,1.02,1.09,.94,1.05,.95,1,.91,1,.92,.89][i]
-  const modes=[[.5,.091,14],[1,.064,11],[1.192,.122,10],[1.504,.04,8],
-   [1.997,.17,9.5],[2.006,.038,6],[2.64,.045,4],[3.016,.074,5.6],
-   [4.127,.067,3.8],[5.39,.049,1.9],[6.79,.037,1.4],[8.46,.029,.84],[10.23,.022,.49],[12.52,.012,.27]]
-  for(const [ratio,amp,decay] of modes){
-   const tone=ctx.createOscillator(),env=ctx.createGain()
-   tone.frequency.value=pitch*ratio*(1+.002*Math.sin(i*ratio))
-   const end=t+decay*life
-   const level=scale*amp*(clock&&ratio>2?1.34:1)
-   env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(level,t+(ratio>2?.0015:.013))
-   env.gain.exponentialRampToValueAtTime(level*.001,end)
-   env.gain.linearRampToValueAtTime(0,end+.02)
-   tone.connect(env).connect(voice);tone.start(t);tone.stop(end+.03)
-  }
+  if(!samples.length){$('enable').hidden=false;return}
+  const id=view===0?0:view===1||view===5?1:2
+  const field=room(id),pitch=hz[i],clock=i>=8
+  const source=samples[[2,2,1,1,2,2,0,0,1,1,0][i]]
+  const src=ctx.createBufferSource(),voice=ctx.createStereoPanner()
+  const tone=ctx.createBiquadFilter(),level=ctx.createGain(),send=ctx.createGain()
+  voice.pan.value=id===0?(i===6||i===7?-.33:.33):rigs[i].x*(id===1?.06:.16)
+  tone.type='highshelf';tone.frequency.value=1850; tone.gain.value=(clock?2:0)+[-3,-5,0][id]
+  src.buffer=source.buf;src.playbackRate.value=pitch/source.pitch
+  const gain=[.53,.39,.61][id]*(.96+.04*Math.random())
+  level.gain.value=gain
+  src.connect(tone).connect(level)
+  level.connect(voice).connect(master)
+  // The wet signal branches before panning so the whole space responds.
+  level.connect(send).connect(field)
+  const t=ctx.currentTime
+  send.gain.setValueAtTime(.6,t);send.gain.linearRampToValueAtTime(1.25,t+.22)
+  src.onended=()=>{src.disconnect();tone.disconnect();level.disconnect();voice.disconnect();send.disconnect()}
+  src.start(t)
  }}
 }
 const auto=$('auto'),peal=document.createElement('button')
@@ -638,10 +654,37 @@ function play(el,sequence){
 }
 auto.onclick=()=>play(auto,[0,3,1,5,2,4,0,6,3,7,5,1])
 peal.onclick=()=>play(peal,[7,6,5,4,3,2,1,0])
+function driveTower(i,now){
+ if(i>=8)return
+ const swing=towerSwings[i<6?0:1]
+ const {angle,speed,max,omega}=swing
+ const direction=Math.abs(speed)>.12?Math.sign(speed):angle>0?-1:1
+ swing.speed=direction*omega*Math.sqrt(Math.max(0,max*max-angle*angle))
+ swing.last=now;swing.active=true
+}
+function updateTowers(now){
+ for(const s of towerSwings){
+  if(!s.active)continue
+  const dt=(now-s.last)/1000
+  s.last=now
+  // Analytic damped pendulum keeps its phase even on slow frames.
+  const w=s.omega,d=.91,a=s.angle,b=(s.speed+d*a)/w
+  const fade=Math.exp(-d*dt),cs=Math.cos(w*dt),sn=Math.sin(w*dt)
+  s.angle=fade*(a*cs+b*sn)
+  s.speed=fade*w*(b*cs-a*sn)-d*s.angle
+  if(Math.abs(s.angle)+Math.abs(s.speed/w)<.008){
+   s.angle=s.speed=0;s.active=false
+  }
+  s.yoke.rotation.z=s.angle
+  s.tongue.rotation.z=T.MathUtils.clamp(-s.angle*.72-s.speed*.092,-.46,.46)
+  if(outside.visible){dirty=true;renderer.shadowMap.needsUpdate=true}
+ }
+}
 function pull(i){
  const rig=rigs[i]
  if(performance.now()-rig.start<160)return
  rig.start=performance.now();rig.pending=true;dirty=true
+ driveTower(i,rig.start)
 }
 for(const [i,rig] of rigs.entries()){
  const b=document.createElement('button')
@@ -718,6 +761,10 @@ canvas.onpointerup=e=>{
  if(drag&&!drag.moved){
   const ray=new T.Raycaster()
   ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
+  if(outside.visible){
+   const tower=towerSwings.find(s=>ray.intersectObject(s.yoke,true).length)
+   if(tower)rigs[tower.index].button.click()
+  }
   const hit=rigs.find(r=>r.bell.parent.visible&&ray.intersectObjects([r.bell,r.line],true).length)
   if(hit)hit.button.click()
  }
@@ -735,6 +782,7 @@ function size(){
 function frame(){
  requestAnimationFrame(frame)
  const now=performance.now()
+ updateTowers(now)
  if(program&&now>=next){
   pull(program[index]);index=(index+1)%program.length
   next=now+(index===0?1100:program.length===8?385:570)
